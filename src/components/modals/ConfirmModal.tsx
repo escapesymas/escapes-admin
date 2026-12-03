@@ -39,7 +39,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="text-sm font-black uppercase tracking-wider italic text-tech-text">{title}</h3>
-            <p className="text-xs text-tech-muted mt-2 leading-relaxed">{message}</p>
+            <p className="text-xs text-tech-muted mt-2 leading-relaxed whitespace-pre-line">{message}</p>
           </div>
           <button onClick={onCancel} className="text-tech-muted hover:text-tech-text shrink-0">
             <Icons.X className="w-5 h-5" />

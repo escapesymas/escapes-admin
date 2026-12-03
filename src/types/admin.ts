@@ -24,7 +24,10 @@ export interface OrderNote {
   created_at: string;
 }
 
-export type OrderStatus = 'pending' | 'processing' | 'completed' | 'cancelled';
+/** Estados que existen hoy en la tienda (el aviso de Stripe pone «paid»; los reembolsos, «refunded»/«partially_refunded»…). */
+export type OrderStatus =
+  | 'pending' | 'processing' | 'completed' | 'cancelled'
+  | 'paid' | 'refunded' | 'partially_refunded' | 'pending_payment' | 'payment_failed' | 'payment_amount_mismatch' | 'shipped' | 'delivered';
 export type DropshippingStatus = 'not_sent' | 'pending_bihr' | 'shipped' | 'cancelled';
 
 export interface RefundRequest {
@@ -52,6 +55,10 @@ export interface Order {
   stripe_charge_id?: string;
   refunded_amount?: number;
   invoiceNumber?: string;
+  /** Cobro registrado por la tienda (ISO), o null si no consta. No es lo que dice Stripe: eso lo da el detalle del pedido. */
+  paidAt?: string | null;
+  paymentMethod?: string | null;
+  lastPaymentError?: string | null;
   subtotal: number;
   shippingCost: number;
   discountAmount: number;

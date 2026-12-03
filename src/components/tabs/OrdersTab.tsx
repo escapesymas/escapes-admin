@@ -1,7 +1,9 @@
 import React from 'react';
 import * as Icons from 'lucide-react';
-import { OrderStatusBadge, DropshippingStatusBadge } from '../Badges';
+import { OrderStatusBadge, DropshippingStatusBadge, PaymentBadge } from '../Badges';
+import ConfirmModal from '../modals/ConfirmModal';
 import { formatPrice } from '../../utils/format';
+import { bulkChangeConfirm, type ChangeConfirm } from '../../utils/orderGuard';
 import type { Order } from '../../types/admin';
 
 interface OrdersTabProps {
@@ -37,6 +39,8 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
 }) => {
   const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
   const [bulkAction, setBulkAction] = React.useState<string>('');
+  // Confirmación antes de aplicar un cambio de estado a varios pedidos (un clic erróneo no debe cambiarlos de golpe).
+  const [bulkConfirm, setBulkConfirm] = React.useState<ChangeConfirm | null>(null);
 
   const filteredOrders = orders.filter(order => {
     if (orderFilter !== 'all') {
@@ -117,6 +121,7 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
           {[
             { id: 'all', label: 'Todos' },
             { id: 'pending', label: 'Pendiente' },
+            { id: 'paid', label: 'Pagado' },
             { id: 'processing', label: 'Procesando' },
             { id: 'completed', label: 'Completado' },
             { id: 'cancelled', label: 'Cancelado' }
@@ -165,11 +170,9 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
               <option value="cancelled">Marcar como Cancelado</option>
             </select>
             <button
-              onClick={async () => {
+              onClick={() => {
                 if (!bulkAction) return;
-                await handleBulkUpdate(selectedIds, bulkAction);
-                setSelectedIds([]);
-                setBulkAction('');
+                setBulkConfirm(bulkChangeConfirm(orders.filter((o) => selectedIds.includes(o.id)), bulkAction));
               }}
               disabled={!bulkAction}
               className="bg-tech-yellow hover:bg-orange-600 disabled:opacity-50 text-tech-text px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all"
@@ -223,6 +226,7 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
                 <th className="pb-4">Método Envío</th>
                 <th className="pb-4">Total</th>
                 <th className="pb-4">Estado</th>
+                <th className="pb-4" title="Según lo que tiene anotado la tienda. El estado real en Stripe está en «Gestionar».">Pago</th>
                 <th className="pb-4">Dropshipping (Bihr)</th>
                 <th className="pb-4 text-right">Acciones</th>
               </tr>
@@ -230,7 +234,7 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
             <tbody className="divide-y divide-zinc-900/50">
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-tech-muted italic">
+                  <td colSpan={10} className="py-8 text-center text-tech-muted italic">
                     No se encontraron pedidos que coincidan con la búsqueda.
                   </td>
                 </tr>
@@ -268,6 +272,9 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
                         Reembolso solicitado
                       </span>
                     )}
+                  </td>
+                  <td className="py-4">
+                    <PaymentBadge status={order.status} paidAt={order.paidAt} refundedAmount={order.refunded_amount} lastPaymentError={order.lastPaymentError} />
                   </td>
                   <td className="py-4">
                     <DropshippingStatusBadge 
@@ -327,6 +334,22 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
           </table>
         </div>
       </div>
+
+      <ConfirmModal
+        open={!!bulkConfirm}
+        title={bulkConfirm?.title || ''}
+        message={bulkConfirm?.message || ''}
+        confirmLabel={bulkConfirm?.confirmLabel}
+        variant={bulkConfirm?.level === 'danger' ? 'danger' : bulkConfirm?.level === 'warning' ? 'warning' : 'default'}
+        onConfirm={async () => {
+          setBulkConfirm(null);
+          if (!bulkAction) return;
+          await handleBulkUpdate(selectedIds, bulkAction);
+          setSelectedIds([]);
+          setBulkAction('');
+        }}
+        onCancel={() => setBulkConfirm(null)}
+      />
     </div>
   );
 };

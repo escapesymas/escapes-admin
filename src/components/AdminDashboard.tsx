@@ -26,6 +26,9 @@ import { getUnreadCount, refreshSubscription } from '../utils/pushNotificationMa
 import ProductFormModal from './modals/ProductFormModal';
 import ProductDetailModal from './modals/ProductDetailModal';
 import ConfirmModal from './modals/ConfirmModal';
+import OrderInsightPanel from './orders/OrderInsightPanel';
+import { useOrderInsight } from '../hooks/useOrderInsight';
+import { singleChangeConfirm, STATUS_LABELS, type ChangeConfirm } from '../utils/orderGuard';
 import ErrorBoundary from './ErrorBoundary';
 import { useToast } from './ToastContext';
 import { formatPrice, formatEuros } from '../utils/format';
@@ -225,6 +228,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
 
   const authHeaders = () => ({ 'Authorization': `Bearer ${adminToken}` });
 
+  // Detalle ampliado del pedido abierto (estado REAL del pago en Stripe, línea de tiempo…) y confirmación de cambios de estado.
+  const { insight: orderInsight, loading: insightLoading, error: insightError, reload: reloadInsight } = useOrderInsight(selectedOrder?.id ?? null, adminToken);
+  const [pendingStatus, setPendingStatus] = useState<{ orderId: number; status: string; confirm: ChangeConfirm } | null>(null);
+
   const fetchProductsList = async (
     searchVal = '',
     pageVal = 1,
@@ -411,9 +418,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       if (response.ok) {
         setSelectedOrder(null);
         fetchData();
+        showToast(`Pedido #${orderId} cambiado a «${STATUS_LABELS[status] || status}».`, 'success');
+      } else {
+        showToast('No se pudo cambiar el estado del pedido.', 'error');
       }
     } catch (e) {
       console.error(e);
+      showToast('Error de red al cambiar el estado.', 'error');
     }
   };
 
@@ -888,6 +899,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 </div>
               </div>
             )}
+
+            <OrderInsightPanel order={selectedOrder} insight={orderInsight} loading={insightLoading} error={insightError} onReload={reloadInsight} />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 text-xs leading-relaxed">
               <div className="bg-[#1a1b1e]/50 p-4 border border-tech-border rounded-xl">
@@ -1441,7 +1454,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 {['pending', 'processing', 'completed', 'cancelled'].map((st) => (
                   <button
                     key={st}
-                    onClick={() => handleUpdateOrderStatus(selectedOrder.id, st)}
+                    onClick={() => setPendingStatus({ orderId: selectedOrder.id, status: st, confirm: singleChangeConfirm(selectedOrder, orderInsight, st) })}
                     className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase italic tracking-wider transition-all border ${
                       selectedOrder.status === st
                         ? 'bg-tech-yellow text-tech-text border-tech-yellow'
@@ -1503,6 +1516,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
           onClose={() => { setShowProductDetail(false); setSelectedDetailProductId(null); }}
         />
       )}
+
+      {/* CONFIRM MODAL para cambiar el estado de un pedido a mano */}
+      <ConfirmModal
+        open={!!pendingStatus}
+        title={pendingStatus?.confirm.title || ''}
+        message={pendingStatus?.confirm.message || ''}
+        confirmLabel={pendingStatus?.confirm.confirmLabel}
+        variant={pendingStatus?.confirm.level === 'danger' ? 'danger' : pendingStatus?.confirm.level === 'warning' ? 'warning' : 'default'}
+        onConfirm={() => {
+          const p = pendingStatus;
+          setPendingStatus(null);
+          if (p) handleUpdateOrderStatus(p.orderId, p.status);
+        }}
+        onCancel={() => setPendingStatus(null)}
+      />
 
       {/* CONFIRM MODAL for refund */}
       <ConfirmModal
