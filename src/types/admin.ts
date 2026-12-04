@@ -19,7 +19,10 @@ export interface OrderItem {
 export interface OrderNote {
   id: number;
   note: string;
+  /** La ve el cliente: enviada por correo y en «Mis pedidos» de su cuenta. */
   is_customer_note: boolean;
+  /** La escribió el cliente desde su cuenta (respuesta a una nota). */
+  from_customer?: boolean;
   created_by: string;
   created_at: string;
 }

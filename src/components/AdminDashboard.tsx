@@ -1315,14 +1315,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   <p className="text-xs text-zinc-600 font-medium italic">No hay notas en este pedido.</p>
                 ) : (
                   orderNotes.map(note => (
-                    <div key={note.id} className={`p-3 rounded-xl border text-xs ${note.is_customer_note ? 'bg-blue-950/20 border-blue-900/30' : 'bg-tech-card border-tech-border'}`}>
+                    <div key={note.id} className={`p-3 rounded-xl border text-xs ${note.from_customer ? 'bg-emerald-950/20 border-emerald-900/40' : note.is_customer_note ? 'bg-blue-950/20 border-blue-900/30' : 'bg-tech-card border-tech-border'}`}>
                       <div className="flex justify-between items-center mb-1.5">
                         <span className="font-black text-tech-muted text-[10px] uppercase tracking-wider">{note.created_by}</span>
                         <span className="text-[9px] text-zinc-600 font-mono">{new Date(note.created_at).toLocaleString('es-ES')}</span>
                       </div>
                       <p className="text-zinc-300 whitespace-pre-wrap">{note.note}</p>
-                      {note.is_customer_note && (
-                        <span className="mt-2 inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-900/40 text-blue-400">Nota enviada al cliente</span>
+                      {note.from_customer ? (
+                        <span className="mt-2 inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-900/40 text-emerald-400">Respuesta del cliente (desde su cuenta)</span>
+                      ) : note.is_customer_note && (
+                        <span className="mt-2 inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-900/40 text-blue-400">Enviada al cliente (correo y su cuenta)</span>
                       )}
                     </div>
                   ))
@@ -1343,7 +1345,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                       onChange={(e) => setIsCustomerNote(e.target.checked)}
                       className="w-4 h-4 rounded border-tech-border bg-[#1a1b1e] text-tech-yellow focus:ring-tech-yellow"
                     />
-                    Enviar nota por correo al cliente
+                    Enviar al cliente (por correo y en su cuenta, donde puede responder)
                   </label>
                   <button
                     onClick={async () => {
