@@ -161,7 +161,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       }
     };
     fetchOnline();
-    const interval = setInterval(fetchOnline, 20000);
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchOnline();
+    }, 5000);
     return () => {
       mounted = false;
       clearInterval(interval);
@@ -201,20 +203,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Contador de avisos sin leer (cada minuto y al volver a la app) y registro del dispositivo.
+  // Contador de avisos sin leer (cada 5 s y al volver a la app) y registro del dispositivo.
   useEffect(() => {
     if (!adminToken) return;
     refreshSubscription(adminToken);
     if (isAdvisor) return;
     const tick = () => getUnreadCount(adminToken).then(setUnreadNotifications);
     tick();
-    const id = setInterval(tick, 60_000);
+    const id = setInterval(() => { if (!document.hidden) tick(); }, 5000);
     const onVisible = () => { if (document.visibilityState === 'visible') tick(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };
   }, [adminToken]);
 
-  // Clientes esperando o con mensajes sin leer en el chat (cada 20 s).
+  // Clientes esperando o con mensajes sin leer en el chat (cada 5 s).
   useEffect(() => {
     if (!adminToken) return;
     const tick = () => fetch('/api/admin/chats/summary', { headers: { Authorization: `Bearer ${adminToken}` } })
@@ -222,7 +224,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       .then((d) => { if (d) setChatPending(d.pending || 0); })
       .catch(() => {});
     tick();
-    const id = setInterval(tick, 20_000);
+    const id = setInterval(() => { if (!document.hidden) tick(); }, 5000);
     return () => clearInterval(id);
   }, [adminToken]);
 
@@ -332,19 +334,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
     }
   };
 
+  const fetchInFlightRef = React.useRef(false);
+
   useEffect(() => {
     if (isAdvisor) return;
     fetchData();
 
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      if (!selectedOrder && !showProductForm && !editingProduct && !showModalDeleteConfirm) {
-        fetchData(true);
+    const interval = setInterval(async () => {
+      if (document.hidden || fetchInFlightRef.current) return;
+      fetchInFlightRef.current = true;
+      try {
+        await fetchData(true);
+      } finally {
+        fetchInFlightRef.current = false;
       }
-    }, 30000);
+    }, 5000);
 
     return () => clearInterval(interval);
-  }, [adminWpId, adminEmail, selectedOrder, showProductForm, editingProduct, showModalDeleteConfirm]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminWpId, adminEmail, isAdvisor]);
 
   useEffect(() => {
     if (selectedOrder) {

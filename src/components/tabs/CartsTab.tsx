@@ -15,8 +15,23 @@ interface CartItem {
   quantity?: number;
   price?: number;
   price_cents?: number;
+  cost_cents?: number | null;
   image?: string;
   image_url?: string;
+}
+
+interface CartMarginSummary {
+  subtotalCents: number;
+  discountCents: number;
+  shippingCents: number;
+  customerTotalCents: number;
+  netRevenueCents: number;
+  costCents: number;
+  stripeFeeCents: number;
+  netMarginCents: number;
+  marginPct: number;
+  missingCostCount: number;
+  complete: boolean;
 }
 
 interface RawCart {
@@ -34,6 +49,7 @@ interface RawCart {
   isDeleted?: number;
   items: CartItem[];
   total_cents?: number;
+  margin?: CartMarginSummary;
   updatedAt?: string;
   updated_at?: string;
   status?: 'active' | 'abandoned';
@@ -57,8 +73,8 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
   const [journeyLoadingId, setJourneyLoadingId] = useState<number | null>(null);
   const [journey, setJourney] = useState<{ cartId: number; match: CartSessionMatch } | null>(null);
 
-  const fetchCarts = async () => {
-    setLoading(true);
+  const fetchCarts = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       // Try carts-list action (standard backend endpoint)
       let res = await fetch(`/api/admin?action=carts-list`, {
@@ -73,21 +89,35 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
 
       if (res.ok) {
         const data = await res.json();
-        const rawList = Array.isArray(data) ? data : (data.carts || []);
+        const rawList: RawCart[] = Array.isArray(data) ? data : (data.carts || []);
         setCarts(rawList);
-      } else {
+        // Si hay un carrito abierto en el modal de inspección, actualizarlo sin cerrarlo
+        setSelectedCart((prev) => (prev ? rawList.find((c) => c.id === prev.id) || prev : null));
+      } else if (!silent) {
         showToast('No se pudieron obtener los carritos del servidor', 'error');
       }
     } catch (e) {
       console.error('[FETCH CARTS ERROR]:', e);
-      showToast('Error de conexión al cargar carritos', 'error');
+      if (!silent) showToast('Error de conexión al cargar carritos', 'error');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchCarts();
+    let inFlight = false;
+    const id = setInterval(async () => {
+      if (document.hidden || inFlight) return;
+      inFlight = true;
+      try {
+        await fetchCarts(true);
+      } finally {
+        inFlight = false;
+      }
+    }, 5000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adminToken]);
 
   const getCustomerName = (c: RawCart): string => {
@@ -308,7 +338,7 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
           ))}
 
           <button
-            onClick={fetchCarts}
+            onClick={() => fetchCarts()}
             className="p-2.5 bg-tech-card hover:bg-tech-border border border-tech-border text-zinc-300 rounded-xl transition-all ml-auto"
             title="Refrescar Carritos"
           >
@@ -326,6 +356,7 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
                 <th className="pb-4">Carrito ID</th>
                 <th className="pb-4">Cliente / Contacto</th>
                 <th className="pb-4">Resumen Artículos</th>
+                <th className="pb-4">Margen Neto</th>
                 <th className="pb-4">Valor Total</th>
                 <th className="pb-4">Última Actividad</th>
                 <th className="pb-4">Estado</th>
@@ -335,7 +366,7 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
             <tbody className="divide-y divide-zinc-900/50">
               {filteredCarts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-tech-muted italic text-xs font-mono">
+                  <td colSpan={8} className="py-12 text-center text-tech-muted italic text-xs font-mono">
                     No hay carritos registrados que coincidan con los filtros.
                   </td>
                 </tr>
@@ -346,6 +377,7 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
                   const totalCents = getCartTotalCents(c);
                   const status = getCartStatus(c);
                   const dateStr = c.updatedAt || c.updated_at;
+                  const m = c.margin;
 
                   return (
                     <tr key={c.id} className="hover:bg-white/[0.01] transition-colors">
@@ -373,6 +405,33 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="py-4 font-mono">
+                        {m ? (
+                          <div
+                            className="flex flex-col"
+                            title={
+                              m.complete
+                                ? `Base neta ${formatPrice(m.netRevenueCents)} − coste ${formatPrice(m.costCents)} − Stripe ${formatPrice(m.stripeFeeCents)}`
+                                : `Estimación parcial: ${m.missingCostCount} artículo(s) sin coste cargado en catálogo`
+                            }
+                          >
+                            <span className={`font-black italic text-sm ${
+                              !m.complete
+                                ? 'text-amber-400'
+                                : m.netMarginCents >= 0
+                                  ? 'text-emerald-400'
+                                  : 'text-red-400'
+                            }`}>
+                              {!m.complete && '~'}{formatPrice(m.netMarginCents)}
+                            </span>
+                            <span className="text-[10px] text-tech-muted">
+                              {m.complete ? `${m.marginPct.toFixed(1)}% neto` : `sin coste (${m.missingCostCount})`}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-tech-muted">—</span>
+                        )}
                       </td>
                       <td className="py-4 font-mono font-black italic text-tech-yellow text-sm">{formatPrice(totalCents)}</td>
                       <td className="py-4 text-xs text-tech-muted font-mono">
@@ -500,7 +559,12 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
                         )}
                         <div>
                           <div className="font-bold text-tech-text">{item.title || item.name || 'Artículo'}</div>
-                          <div className="text-[10px] text-tech-muted font-mono">SKU: {item.sku || '—'} · Cantidad: {qty}</div>
+                          <div className="text-[10px] text-tech-muted font-mono">
+                            SKU: {item.sku || '—'} · Cantidad: {qty}
+                            {typeof item.cost_cents === 'number'
+                              ? ` · Coste: ${formatPrice(item.cost_cents * qty)}`
+                              : ' · Sin coste en catálogo'}
+                          </div>
                         </div>
                       </div>
                       <div className="font-mono font-black italic text-tech-yellow text-sm">
@@ -511,6 +575,58 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
                 })}
               </div>
             </div>
+
+            {/* Desglose de margen neto estimado */}
+            {selectedCart.margin && (
+              <div className="bg-[#1a1b1e] border border-tech-border rounded-xl p-4 space-y-2 text-xs font-mono">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-tech-muted">Margen Neto Estimado</span>
+                  {!selectedCart.margin.complete && (
+                    <span className="text-[10px] text-amber-400">
+                      Falta coste en {selectedCart.margin.missingCostCount} art.
+                    </span>
+                  )}
+                </div>
+                <div className="flex justify-between text-tech-muted">
+                  <span>Subtotal productos (IVA incl.):</span>
+                  <span className="text-tech-text">{formatPrice(selectedCart.margin.subtotalCents)}</span>
+                </div>
+                {selectedCart.margin.discountCents > 0 && (
+                  <div className="flex justify-between text-tech-muted">
+                    <span>Descuento automático 5% (≥ 200 €):</span>
+                    <span className="text-orange-400">−{formatPrice(selectedCart.margin.discountCents)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-tech-muted">
+                  <span>Envío estimado ({selectedCart.margin.shippingCents === 0 ? 'Gratis ≥ 200 €' : 'Estándar'}):</span>
+                  <span className="text-tech-text">{selectedCart.margin.shippingCents === 0 ? '0,00 €' : formatPrice(selectedCart.margin.shippingCents)}</span>
+                </div>
+                <div className="flex justify-between text-tech-muted">
+                  <span>Base neta productos (sin IVA):</span>
+                  <span className="text-tech-text">{formatPrice(selectedCart.margin.netRevenueCents)}</span>
+                </div>
+                <div className="flex justify-between text-tech-muted">
+                  <span>Coste productos:</span>
+                  <span className="text-red-400">−{formatPrice(selectedCart.margin.costCents)}</span>
+                </div>
+                <div className="flex justify-between text-tech-muted">
+                  <span>Comisión Stripe (1,5% + 0,25 €):</span>
+                  <span className="text-red-400">−{formatPrice(selectedCart.margin.stripeFeeCents)}</span>
+                </div>
+                <div className="border-t border-tech-border pt-2 flex justify-between items-center text-sm font-black italic">
+                  <span className="text-tech-text not-italic font-sans text-xs uppercase tracking-wider">Beneficio neto estimado:</span>
+                  <span className={
+                    !selectedCart.margin.complete
+                      ? 'text-amber-400'
+                      : selectedCart.margin.netMarginCents >= 0
+                        ? 'text-emerald-400'
+                        : 'text-red-400'
+                  }>
+                    {!selectedCart.margin.complete && '~'}{formatPrice(selectedCart.margin.netMarginCents)} ({selectedCart.margin.marginPct.toFixed(1)}%)
+                  </span>
+                </div>
+              </div>
+            )}
 
             {/* Total Footer */}
             <div className="border-t border-tech-border pt-4 flex justify-between items-center">
