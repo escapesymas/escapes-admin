@@ -38,6 +38,8 @@ export interface OverviewVisits {
   byDay: { date: string; visitors: number; pageviews: number; carts: number; checkouts: number; cartValue: number }[];
   topPages: { path: string; title: string; views: number; visitors: number }[];
   sources: { name: string; visitors: number }[];
+  /** Las visitas sin referrer (las que salen como «directo»), por asistente. */
+  directBreakdown?: { family: string; sessions: number }[];
   cities: { city: string; country: string; visitors: number }[];
   devices: { device: string; visitors: number }[];
   topSearches: { term: string; count: number }[];

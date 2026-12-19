@@ -442,10 +442,33 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ adminToken, setSelec
               title="Páginas más vistas" icon={Icons.FileText} valueHeader="Vistas" empty="Sin datos de visitas."
               rows={(report.visits?.topPages || []).map((p) => ({ label: p.path, sub: p.title || undefined, value: p.views, valueText: fmtValue(p.views, 'int') }))}
             />
-            <RankList
-              title="De dónde vienen" icon={Icons.Compass} valueHeader="Visitantes" empty="Sin datos de visitas."
-              rows={(report.visits?.sources || []).map((s) => ({ label: s.name, value: s.visitors, valueText: fmtValue(s.visitors, 'int') }))}
-            />
+            <div className="space-y-3">
+              <RankList
+                title="De dónde vienen" icon={Icons.Compass} valueHeader="Visitantes" empty="Sin datos de visitas."
+                rows={(report.visits?.sources || []).map((s) => ({ label: s.name, value: s.visitors, valueText: fmtValue(s.visitors, 'int') }))}
+              />
+              {/* Los asistentes de IA abren los enlaces sin referrer: en Umami salen
+                  como «directo», así que se desglosan con nuestro seguimiento. */}
+              {(() => {
+                const bd = (report.visits?.directBreakdown || []).filter((b) => b.family !== 'navegador');
+                if (!bd.length) return null;
+                const total = bd.reduce((a, b) => a + b.sessions, 0);
+                return (
+                  <div className="bg-tech-card border border-tech-border rounded-2xl p-4">
+                    <p className="text-[10px] uppercase font-mono text-tech-muted font-black">Del tráfico sin origen ({total} sesiones)</p>
+                    <div className="mt-2 space-y-1">
+                      {bd.map((b) => (
+                        <div key={b.family} className="flex items-center justify-between text-xs">
+                          <span className="text-tech-text">{b.family}</span>
+                          <span className="font-mono font-bold text-tech-yellow">{fmtValue(b.sessions, 'int')}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-tech-muted mt-2">Los asistentes de IA abren los enlaces sin decir de dónde vienen, así que en el resto de estadísticas salen como «directo».</p>
+                  </div>
+                );
+              })()}
+            </div>
             <RankList
               title="Dispositivos" icon={Icons.Smartphone} valueHeader="Visitantes" empty="Sin datos de visitas."
               rows={(report.visits?.devices || []).map((d) => ({ label: DEVICE_NAMES[d.device] || d.device, value: d.visitors, valueText: fmtValue(d.visitors, 'int') }))}
