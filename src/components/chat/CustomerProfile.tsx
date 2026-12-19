@@ -1,15 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import * as Icons from 'lucide-react';
 import { formatPrice } from '../../utils/format';
+import { couponLabel, type CouponInfo } from './OrderBuilder';
 
 /** Ficha del cliente: conversaciones anteriores, pedidos y notas internas (el cliente no las ve). */
+
+interface Coupons {
+  /** El cupón que tiene aplicado en su carrito ahora mismo. */
+  cart: CouponInfo | null;
+  /** Los que le mandamos por correo y puede usar todavía. */
+  sent: CouponInfo[];
+  /** Los que ha usado en sus pedidos. */
+  used: { code: string; orders: number; discountCents: number; lastUsedAt: string | null }[];
+  /** Total descontado en todos sus pedidos. */
+  totalDiscountCents: number;
+}
 
 interface Profile {
   user: { id: number; email: string; first_name: string | null; last_name: string | null; created_at: string } | null;
   conversations: { id: number; created_at: string; status: string; agent_name: string | null; rating: number | null; offline: boolean; first_message: string | null }[];
-  orders: { id: number; number: string; status: string; total: number; created_at: string; sales_channel: string | null }[];
+  orders: { id: number; number: string; status: string; total: number; created_at: string; sales_channel: string | null; promo_code: string | null; discount_amount: number }[];
   notes: { id: number; author_user_id: number | null; author_name: string | null; body: string; source?: string; created_at: string }[];
   spentCents: number;
+  coupons?: Coupons;
 }
 
 interface CustomerProfileProps {
@@ -30,6 +43,13 @@ export const CustomerProfile: React.FC<CustomerProfileProps> = ({ adminToken, co
   const load = () => fetch(`/api/admin/chats/${conversationId}/profile`, { headers })
     .then((r) => (r.ok ? r.json() : null)).then((d) => d && setData(d)).catch(() => {});
   useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [conversationId]);
+  // La IA apunta las notas del cliente al cerrarse la conversación: se recarga
+  // cada medio minuto para que aparezcan sin tener que cerrar y abrir la ficha.
+  useEffect(() => {
+    const id = setInterval(load, 30_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
 
   const addNote = async () => {
     const res = await fetch(`/api/admin/chats/${conversationId}/notes`, { method: 'POST', headers, body: JSON.stringify({ body: note }) });
@@ -114,10 +134,51 @@ export const CustomerProfile: React.FC<CustomerProfileProps> = ({ adminToken, co
                 <div key={o.id} className="flex items-center gap-2 bg-tech-carbon border border-tech-border rounded-lg p-2">
                   <span className="font-mono text-tech-text">{o.number}</span>
                   <span className="text-tech-muted">{fmt(o.created_at)} · {o.status}{o.sales_channel === 'chat' ? ' · chat' : ''}</span>
+                  {o.promo_code && <span className="font-mono text-[10px] text-tech-yellow" title={`Descuento de ${formatPrice(Number(o.discount_amount || 0))}`}>{o.promo_code}</span>}
                   <span className="ml-auto font-bold text-tech-text">{formatPrice(Number(o.total))}</span>
                 </div>
               ))}
             </section>
+
+            {/* Códigos de descuento: los que tiene ahora y los que ha usado. */}
+            {data.coupons && (data.coupons.cart || data.coupons.sent.length > 0 || data.coupons.used.length > 0) && (
+              <section className="space-y-1.5">
+                <h4 className="text-[10px] font-mono uppercase text-tech-muted flex items-center gap-1">
+                  <Icons.Ticket size={11} /> Códigos de descuento
+                </h4>
+                {data.coupons.cart && (
+                  <div className="bg-tech-carbon border border-tech-border rounded-lg p-2 text-tech-text">
+                    <span className="font-mono font-bold text-tech-yellow">{data.coupons.cart.code}</span>
+                    <span className="text-tech-muted">
+                      {' '}· en su carrito · {data.coupons.cart.usable ? couponLabel(data.coupons.cart) : `no se puede usar (${data.coupons.cart.note})`}
+                    </span>
+                  </div>
+                )}
+                {data.coupons.sent.map((c) => (
+                  <div key={c.code} className="bg-tech-carbon border border-tech-border rounded-lg p-2 text-tech-text">
+                    <span className="font-mono font-bold text-tech-muted">{c.code}</span>
+                    <span className="text-tech-muted">
+                      {' '}· le mandamos este código por correo · {c.usable ? couponLabel(c) : `no se puede usar (${c.note})`}
+                    </span>
+                  </div>
+                ))}
+                {data.coupons.used.length > 0 && (
+                  <>
+                    <p className="text-[10px] text-tech-muted mt-1">Los que ha usado:</p>
+                    {data.coupons.used.map((u) => (
+                      <div key={u.code} className="bg-tech-carbon border border-tech-border rounded-lg p-2 flex items-center gap-2">
+                        <span className="font-mono text-tech-text">{u.code}</span>
+                        <span className="text-tech-muted">{u.orders} pedido{u.orders === 1 ? '' : 's'}{u.lastUsedAt ? ` · ${fmt(u.lastUsedAt)}` : ''}</span>
+                        <span className="ml-auto font-bold text-tech-text">−{formatPrice(u.discountCents)}</span>
+                      </div>
+                    ))}
+                    <p className="text-[10px] text-tech-muted">
+                      Total descontado: <b className="text-tech-text">{formatPrice(data.coupons.totalDiscountCents)}</b>
+                    </p>
+                  </>
+                )}
+              </section>
+            )}
           </div>
         )}
       </div>

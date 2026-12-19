@@ -10,6 +10,25 @@ interface CartItem extends Partial<ChatProductCard> {
   unavailable?: boolean;
 }
 
+/** Código de descuento del cliente (el del carrito o los que le mandamos por correo). */
+export interface CouponInfo {
+  code: string;
+  type: string | null;
+  value: number | null;
+  usable: boolean;
+  note: string | null;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+}
+
+/** Qué hace el cupón, en palabras: «5 % de descuento», «envío gratis»… */
+export function couponLabel(c: CouponInfo): string {
+  if (c.type === 'percent') return `${c.value} % de descuento`;
+  if (c.type === 'fixed') return `${formatPrice(c.value || 0)} de descuento`;
+  if (c.type === 'free_shipping') return 'envío gratis';
+  return 'sin datos del cupón';
+}
+
 /** Línea del pedido en preparación (borrador por conversación). */
 export interface DraftLine {
   product: ChatProductCard;
@@ -51,6 +70,9 @@ export const OrderBuilder: React.FC<OrderBuilderProps> = ({
 }) => {
   const [cart, setCart] = useState<CartItem[] | null>(null);
   const [cartUpdated, setCartUpdated] = useState<string | null>(null);
+  /** Códigos de descuento del cliente: el del carrito y los que le mandamos por correo. */
+  const [promo, setPromo] = useState<CouponInfo | null>(null);
+  const [coupons, setCoupons] = useState<CouponInfo[]>([]);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const headers = { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' };
@@ -58,7 +80,12 @@ export const OrderBuilder: React.FC<OrderBuilderProps> = ({
   useEffect(() => {
     fetch(`/api/admin/chats/${conversationId}/cart`, { headers })
       .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => { setCart(d.items || []); setCartUpdated(d.updatedAt || null); })
+      .then((d) => {
+        setCart(d.items || []);
+        setCartUpdated(d.updatedAt || null);
+        setPromo(d.promo || null);
+        setCoupons(d.coupons || []);
+      })
       .catch(() => setCart([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
@@ -150,6 +177,32 @@ export const OrderBuilder: React.FC<OrderBuilderProps> = ({
                   + Añadir el carrito al pedido
                 </button>
               </>
+            )}
+
+            {/* Códigos de descuento del cliente: el que tiene puesto y los que le mandamos por correo. */}
+            {(promo || coupons.length > 0) && (
+              <div className="bg-tech-carbon border border-tech-border rounded-lg p-2 space-y-1">
+                <p className="text-[10px] font-mono uppercase text-tech-muted flex items-center gap-1">
+                  <Icons.Ticket size={11} /> Descuentos del cliente
+                </p>
+                {promo && (
+                  <p className="text-[11px] flex items-start gap-1.5">
+                    <span className="font-mono font-bold text-tech-yellow">{promo.code}</span>
+                    <span className="flex-1">
+                      en su carrito · {promo.usable ? couponLabel(promo) : `no se puede usar (${promo.note})`}
+                    </span>
+                  </p>
+                )}
+                {coupons.map((c) => (
+                  <p key={c.code} className="text-[11px] flex items-start gap-1.5">
+                    <span className="font-mono font-bold text-tech-muted">{c.code}</span>
+                    <span className="flex-1">
+                      le mandamos este código por correo · {c.usable ? couponLabel(c) : `no se puede usar (${c.note})`}
+                    </span>
+                  </p>
+                ))}
+                <p className="text-[10px] text-tech-muted">Tienen descuento ya: no apiles otro encima sin avisar.</p>
+              </div>
             )}
           </section>
 
