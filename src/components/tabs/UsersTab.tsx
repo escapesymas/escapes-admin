@@ -7,7 +7,6 @@ import type { User, UserBilling, UserRole, Order, Cart } from '../../types/admin
 
 interface UsersTabProps {
   users: User[];
-  orders?: Order[];
   adminWpId: string | number;
   adminEmail: string;
   adminToken: string;
@@ -22,7 +21,6 @@ type SortField = 'id' | 'name' | 'orders_desc' | 'orders_asc' | 'spent_desc' | '
 
 export const UsersTab: React.FC<UsersTabProps> = ({ 
   users, 
-  orders = [], 
   adminToken, 
   onUserSaved, 
   onSelectOrder,

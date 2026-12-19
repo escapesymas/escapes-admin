@@ -13,7 +13,6 @@ interface DashboardTabProps {
   adminWpId: string;
   adminEmail: string;
   adminToken: string;
-  orders: Order[];
   setSelectedOrder: (order: Order | null) => void;
 }
 
@@ -70,7 +69,7 @@ const Card: React.FC<{ title: string; icon: React.ElementType; right?: React.Rea
   </div>
 );
 
-export const DashboardTab: React.FC<DashboardTabProps> = ({ adminToken, orders, setSelectedOrder }) => {
+export const DashboardTab: React.FC<DashboardTabProps> = ({ adminToken, setSelectedOrder }) => {
   const initial = useMemo(loadPeriod, []);
   const [preset, setPreset] = useState<OverviewPreset>(initial.preset);
   const [from, setFrom] = useState(initial.from);
@@ -79,6 +78,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ adminToken, orders, 
   const [excludeInternal, setExcludeInternal] = useState(true);
 
   const [report, setReport] = useState<OverviewReport | null>(null);
+  // Las 5 ventas recientes: se piden aquí (la lista completa de pedidos solo se
+  // carga al abrir su pestaña).
+  const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -132,6 +134,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ adminToken, orders, 
 
   // El análisis de la IA es de un periodo concreto: al cambiar de periodo se descarta.
   useEffect(() => { setAi(null); setAiError(null); setPdfError(null); }, [query]);
+
+  const loadRecentOrders = useCallback(() => {
+    fetch(`/api/admin?action=orders-list&limit=5`, { headers: { Authorization: `Bearer ${adminToken}` } })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setRecentOrders(Array.isArray(d) ? d : (d.orders || [])))
+      .catch(() => {});
+  }, [adminToken]);
+
+  useEffect(() => {
+    loadRecentOrders();
+    const id = setInterval(() => { if (!document.hidden) loadRecentOrders(); }, 60_000);
+    return () => clearInterval(id);
+  }, [loadRecentOrders]);
 
   useEffect(() => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify({ preset, from, to, compare })); } catch { /* no se recuerda */ }
@@ -492,7 +507,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ adminToken, orders, 
               </tr>
             </thead>
             <tbody className="divide-y divide-tech-border">
-              {orders.slice(0, 5).map((order) => (
+              {recentOrders.map((order) => (
                 <tr key={order.id} className="hover:bg-[#1a1b1e] transition-colors">
                   <td className="px-6 py-4 font-mono text-tech-text">#{order.id}</td>
                   <td className="px-6 py-4 text-[11px] text-tech-muted">{new Date(order.createdAt).toLocaleDateString('es-ES')}</td>
@@ -514,7 +529,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({ adminToken, orders, 
                   </td>
                 </tr>
               ))}
-              {orders.length === 0 && (
+              {recentOrders.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-tech-muted text-xs font-mono">No hay ventas recientes registradas en la base de datos.</td>
                 </tr>

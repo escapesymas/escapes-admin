@@ -348,6 +348,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adminWpId, adminEmail, isAdvisor]);
 
+  /**
+   * Las listas se piden al abrir su pestaña (antes venían cada 5 s junto a los
+   * contadores: 440.000 llamadas al día para pintar tres insignias).
+   * Sin esto, «Usuarios» y «Pedidos» se quedaban vacíos.
+   */
+  useEffect(() => {
+    if (isAdvisor) return;
+    if (activeTab === 'users') fetchUsers();
+    else if (activeTab === 'orders') fetchOrders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, isAdvisor]);
+
+  // Con la pestaña abierta, la lista se refresca cada 30 s (no cada 5).
+  useEffect(() => {
+    if (isAdvisor) return;
+    if (activeTab !== 'users' && activeTab !== 'orders') return;
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      if (activeTab === 'users') fetchUsers();
+      else fetchOrders();
+    }, 30_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, isAdvisor]);
+
   useEffect(() => {
     if (selectedOrder) {
       setEditingOrderItems(
@@ -694,7 +719,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
 
         {/* STATS VIEW */}
         {activeTab === 'stats' && (
-          <DashboardTab adminWpId={adminWpId} adminEmail={adminEmail} adminToken={adminToken} orders={orders} setSelectedOrder={setSelectedOrder} />
+          <DashboardTab adminWpId={adminWpId} adminEmail={adminEmail} adminToken={adminToken} setSelectedOrder={setSelectedOrder} />
         )}
         {/* ANALYTICS TAB */}
         {activeTab === 'analytics' && (
@@ -750,7 +775,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
         {activeTab === 'users' && (
           <UsersTab
             users={users}
-            orders={orders}
             adminWpId={adminWpId}
             adminEmail={adminEmail}
             adminToken={adminToken}
