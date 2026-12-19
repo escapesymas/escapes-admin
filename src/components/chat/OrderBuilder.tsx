@@ -21,6 +21,14 @@ export interface CouponInfo {
   lastUsedAt: string | null;
 }
 
+/** Código que el cliente ya usó en sus pedidos. */
+export interface UsedCoupon {
+  code: string;
+  orders: number;
+  discountCents: number;
+  lastUsedAt: string | null;
+}
+
 /** Qué hace el cupón, en palabras: «5 % de descuento», «envío gratis»… */
 export function couponLabel(c: CouponInfo): string {
   if (c.type === 'percent') return `${c.value} % de descuento`;
@@ -73,6 +81,7 @@ export const OrderBuilder: React.FC<OrderBuilderProps> = ({
   /** Códigos de descuento del cliente: el del carrito y los que le mandamos por correo. */
   const [promo, setPromo] = useState<CouponInfo | null>(null);
   const [coupons, setCoupons] = useState<CouponInfo[]>([]);
+  const [usedCoupons, setUsedCoupons] = useState<UsedCoupon[]>([]);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const headers = { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' };
@@ -85,6 +94,7 @@ export const OrderBuilder: React.FC<OrderBuilderProps> = ({
         setCartUpdated(d.updatedAt || null);
         setPromo(d.promo || null);
         setCoupons(d.coupons || []);
+        setUsedCoupons(d.usedCoupons || []);
       })
       .catch(() => setCart([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,7 +190,7 @@ export const OrderBuilder: React.FC<OrderBuilderProps> = ({
             )}
 
             {/* Códigos de descuento del cliente: el que tiene puesto y los que le mandamos por correo. */}
-            {(promo || coupons.length > 0) && (
+            {(promo || coupons.length > 0 || usedCoupons.length > 0) && (
               <div className="bg-tech-carbon border border-tech-border rounded-lg p-2 space-y-1">
                 <p className="text-[10px] font-mono uppercase text-tech-muted flex items-center gap-1">
                   <Icons.Ticket size={11} /> Descuentos del cliente
@@ -198,6 +208,14 @@ export const OrderBuilder: React.FC<OrderBuilderProps> = ({
                     <span className="font-mono font-bold text-tech-muted">{c.code}</span>
                     <span className="flex-1">
                       le mandamos este código por correo · {c.usable ? couponLabel(c) : `no se puede usar (${c.note})`}
+                    </span>
+                  </p>
+                ))}
+                {usedCoupons.map((u) => (
+                  <p key={u.code} className="text-[11px] flex items-start gap-1.5">
+                    <span className="font-mono font-bold text-tech-muted">{u.code}</span>
+                    <span className="flex-1">
+                      ya lo usó en {u.orders} pedido{u.orders === 1 ? '' : 's'} · −{formatPrice(u.discountCents)}
                     </span>
                   </p>
                 ))}
