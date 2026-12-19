@@ -15,27 +15,6 @@ interface FinancialSummary {
   taxBase: number;
 }
 
-interface DayRevenue {
-  date: string;
-  revenue: number;
-  shipping: number;
-  discounts: number;
-  orderCount: number;
-}
-
-interface TopProduct {
-  name: string;
-  sku: string;
-  revenue: number;
-  unitsSold: number;
-}
-
-interface StatusBreakdown {
-  status: string;
-  count: number;
-  revenue: number;
-}
-
 interface Invoice {
   id: number;
   orderId: number;
@@ -51,9 +30,6 @@ interface AnalyticsData {
   period: string;
   summary: FinancialSummary;
   prevPeriod: { grossRevenue: number; totalOrders: number };
-  revenueByDay: DayRevenue[];
-  topProducts: TopProduct[];
-  statusBreakdown: StatusBreakdown[];
 }
 
 
@@ -94,33 +70,6 @@ const KpiCard = ({ icon: Icon, label, value, sub, trend, color = 'orange' }: Kpi
   );
 };
 
-const MiniBarChart = ({ data }: { data: DayRevenue[] }) => {
-  if (!data || data.length === 0) return (
-    <div className="h-32 flex items-center justify-center text-zinc-600 text-xs italic">Sin datos para el período</div>
-  );
-  const maxRev = Math.max(...data.map(d => d.revenue), 1);
-  return (
-    <div className="flex items-end gap-0.5 h-32 w-full">
-      {data.map((d, i) => {
-        const barH = Math.max(2, Math.round((d.revenue / maxRev) * 128));
-        return (
-          <div key={i} className="flex-1 flex flex-col items-center gap-0.5 group relative">
-            <div className="absolute bottom-full mb-2 hidden group-hover:flex bg-[#1a1b1e] border border-tech-border rounded-lg px-2.5 py-1.5 text-[10px] text-tech-text whitespace-nowrap z-10 flex-col items-center shadow-xl">
-              <span className="font-bold">{formatPrice(d.revenue)}</span>
-              <span className="text-[#cbd5e1]">{new Date(d.date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span>
-              <span className="text-tech-muted">{d.orderCount} pedido{d.orderCount !== 1 ? 's' : ''}</span>
-            </div>
-            <div
-              className="w-full rounded-t-sm transition-all bg-tech-yellow/60 hover:bg-tech-yellow"
-              style={{ height: `${barH}px` }}
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
 export default function AccountingTab({ adminWpId, adminEmail, adminToken }: { adminWpId: string; adminEmail: string; adminToken: string }) {
   const { showToast } = useToast();
   const [period, setPeriod] = useState('30d');
@@ -128,7 +77,7 @@ export default function AccountingTab({ adminWpId, adminEmail, adminToken }: { a
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [invoiceLoading, setInvoiceLoading] = useState<number | null>(null);
-  const [activeView, setActiveView] = useState<'analytics' | 'invoices'>('analytics');
+  const [activeView, setActiveView] = useState<'invoices'>('invoices');
   const [csvExporting, setCsvExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -209,17 +158,6 @@ const BASE = `/api/admin`;
     <div className="space-y-6">
       {/* Header Controls */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-        <div className="flex gap-2 flex-wrap">
-          {/* View Toggle */}
-          <div className="flex bg-tech-card border border-tech-border rounded-xl p-1 gap-1">
-            <button onClick={() => setActiveView('analytics')} className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${activeView === 'analytics' ? 'bg-tech-yellow/15 text-tech-yellow' : 'text-tech-muted hover:text-zinc-300'}`}>
-              <Icons.BarChart2 size={12} className="inline mr-1.5" />Analíticas
-            </button>
-            <button onClick={() => setActiveView('invoices')} className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${activeView === 'invoices' ? 'bg-tech-yellow/15 text-tech-yellow' : 'text-tech-muted hover:text-zinc-300'}`}>
-              <Icons.FileText size={12} className="inline mr-1.5" />Facturas ({invoices.length})
-            </button>
-          </div>
-        </div>
         <div className="flex gap-2 flex-wrap items-center">
           {/* Period Selector */}
           <div className="flex bg-tech-card border border-tech-border rounded-xl p-1 gap-1">
@@ -254,126 +192,6 @@ const BASE = `/api/admin`;
         <div className="flex items-center justify-center h-64 text-tech-muted">
           <Icons.Loader2 size={24} className="animate-spin mr-3" /> Cargando datos financieros...
         </div>
-      ) : activeView === 'analytics' && s ? (
-        <div className="space-y-6">
-          {/* KPI Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-            <KpiCard icon={Icons.ShoppingBag} label="Pedidos" color="blue"
-              value={s.totalOrders}
-              trend={pct(s.totalOrders, prev?.totalOrders || 0)}
-            />
-            <KpiCard icon={Icons.TrendingUp} label="Facturación Bruta" color="orange"
-              value={formatPrice(s.grossRevenue)}
-              trend={pct(s.grossRevenue, prev?.grossRevenue || 0)}
-            />
-            <KpiCard icon={Icons.BadgePercent} label="IVA Repercutido" color="purple"
-              value={formatPrice(s.vatCollected)}
-              sub={`Base: ${formatPrice(s.taxBase)}`}
-            />
-            <KpiCard icon={Icons.Landmark} label="Beneficio Bruto" color="green"
-              value={formatPrice(s.grossProfit)}
-              sub={`COGS: ${formatPrice(s.cogs)}`}
-            />
-            <KpiCard icon={Icons.Receipt} label="Ticket Medio" color="blue"
-              value={formatPrice(s.avgOrderValue)}
-              sub={`Envío medio: ${formatPrice(Math.round(s.totalShipping / (s.totalOrders || 1)))}`}
-            />
-          </div>
-
-          {/* Revenue Chart + Status Breakdown */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Revenue Chart */}
-            <div className="lg:col-span-2 bg-tech-card border border-tech-border rounded-2xl p-6">
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-widest text-tech-muted">Facturación Diaria</h3>
-                  <p className="text-lg font-black italic text-tech-text mt-0.5">{formatPrice(s.grossRevenue)}</p>
-                </div>
-                <div className="flex items-center gap-3 text-[10px] text-tech-muted font-bold uppercase">
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-tech-yellow/60 inline-block" />Ingresos</span>
-                </div>
-              </div>
-              <MiniBarChart data={analytics?.revenueByDay || []} />
-              {analytics?.revenueByDay && analytics.revenueByDay.length > 0 && (
-                <div className="flex justify-between text-[9px] text-zinc-600 mt-2">
-                  <span>{new Date(analytics.revenueByDay[0].date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span>
-                  <span>{new Date(analytics.revenueByDay[analytics.revenueByDay.length - 1].date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Status Breakdown */}
-            <div className="bg-tech-card border border-tech-border rounded-2xl p-6">
-              <h3 className="text-xs font-black uppercase tracking-widest text-tech-muted mb-4">Estado de Pedidos</h3>
-              <div className="space-y-3">
-                {analytics?.statusBreakdown.map(sb => (
-                  <div key={sb.status} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${statusColor[sb.status] || 'text-[#cbd5e1]'} bg-[#1a1b1e] border-tech-border`}>
-                        {statusLabel[sb.status] || sb.status}
-                      </span>
-                      <span className="text-xs text-[#cbd5e1] font-bold">{sb.count}</span>
-                    </div>
-                    <span className="text-xs font-black italic text-zinc-300">{formatPrice(sb.revenue)}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-6 border-t border-tech-border pt-4 space-y-2">
-                <div className="flex justify-between text-xs">
-                  <span className="text-tech-muted">Total descuentos aplicados</span>
-                  <span className="font-bold text-red-400">-{formatPrice(s.totalDiscounts)}</span>
-                </div>
-                <div className="flex justify-between text-xs">
-                  <span className="text-tech-muted">Total gastos de envío</span>
-                  <span className="font-bold text-zinc-300">{formatPrice(s.totalShipping)}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Top Products */}
-          {analytics?.topProducts && analytics.topProducts.length > 0 && (
-            <div className="bg-tech-card border border-tech-border rounded-2xl p-6">
-              <h3 className="text-xs font-black uppercase tracking-widest text-tech-muted mb-4">Top 10 Productos por Facturación</h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-tech-border text-[10px] text-tech-muted uppercase tracking-widest font-black">
-                      <th className="pb-3">#</th>
-                      <th className="pb-3">Producto</th>
-                      <th className="pb-3">SKU</th>
-                      <th className="pb-3 text-right">Unidades</th>
-                      <th className="pb-3 text-right">Facturación</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-900/50">
-                    {analytics.topProducts.map((p, i) => {
-                      const maxRev = analytics.topProducts[0].revenue;
-                      const barPct = Math.round((p.revenue / maxRev) * 100);
-                      return (
-                        <tr key={i} className="hover:bg-white/[0.01]">
-                          <td className="py-3 text-zinc-600 font-black text-xs">#{i + 1}</td>
-                          <td className="py-3">
-                            <div className="flex flex-col gap-1">
-                              <span className="text-xs font-bold text-zinc-300">{p.name}</span>
-                              <div className="h-1 rounded-full bg-[#1a1b1e] w-full max-w-[200px]">
-                                <div className="h-1 rounded-full bg-tech-yellow/60" style={{ width: `${barPct}%` }} />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 font-mono text-[10px] text-tech-muted">{p.sku || '—'}</td>
-                          <td className="py-3 text-right text-xs text-[#cbd5e1] font-bold">{p.unitsSold}</td>
-                          <td className="py-3 text-right font-black italic text-zinc-300 text-sm">{formatPrice(p.revenue)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
       ) : activeView === 'invoices' ? (
         /* INVOICES VIEW */
         <div className="bg-tech-card border border-tech-border rounded-2xl p-6">
@@ -381,6 +199,18 @@ const BASE = `/api/admin`;
             <h3 className="text-xs font-black uppercase tracking-widest text-tech-muted">Facturas Emitidas</h3>
             <span className="text-xs text-tech-muted">{invoices.length} facturas</span>
           </div>
+
+          {/* Lo único que no está en la Vista general: el IVA y el coste de los
+              productos (para el contador). El resto de cifras de ventas están
+              en «Vista general», con comparativa de periodos. */}
+          {s && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 pb-6 border-b border-tech-border">
+              <KpiCard icon={Icons.BadgePercent} label="IVA repercutido" color="purple" value={formatPrice(s.vatCollected)} sub={`Base: ${formatPrice(s.taxBase)}`} />
+              <KpiCard icon={Icons.Landmark} label="Beneficio bruto" color="green" value={formatPrice(s.grossProfit)} sub={`Coste de productos: ${formatPrice(s.cogs)}`} />
+              <KpiCard icon={Icons.TrendingUp} label="Facturación bruta" color="orange" value={formatPrice(s.grossRevenue)} sub={`${s.totalOrders} pedidos`} />
+              <KpiCard icon={Icons.Receipt} label="Ticket medio" color="blue" value={formatPrice(s.avgOrderValue)} sub={`Envío medio: ${formatPrice(Math.round(s.totalShipping / (s.totalOrders || 1)))}`} />
+            </div>
+          )}
           {invoices.length === 0 ? (
             <div className="py-16 text-center">
               <Icons.FileText size={40} className="text-zinc-800 mx-auto mb-4" />

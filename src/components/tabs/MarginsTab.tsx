@@ -319,14 +319,14 @@ const MarginsTab: React.FC<MarginsTabProps> = ({ adminToken }) => {
       </div>
 
       {/* Promociones DTO2 */}
-      <div className="bg-tech-card border border-tech-border rounded-2xl p-6 space-y-4">
-        <div>
+      <details className="bg-tech-card border border-tech-border rounded-2xl p-6 space-y-4">
+        <summary className="cursor-pointer select-none">
           <h3 className="text-sm font-black uppercase tracking-wider italic text-tech-text">DTO2 · promociones</h3>
           <p className="text-xs text-tech-muted mt-1 max-w-3xl">
             DTO2 es el precio mínimo sin pérdidas (coste + IVA + comisión de pago). Una promoción pone sus productos a DTO2, o a un % sobre DTO1 sin bajar de DTO2,
             entre las fechas indicadas, y los devuelve solos a DTO1 al terminar. Los productos en promoción no admiten cupones ni descuentos por importe.
           </p>
-        </div>
+        </summary>
         <form onSubmit={handleSavePromo} className="grid grid-cols-1 md:grid-cols-6 gap-3 text-xs items-end">
           <div className="md:col-span-2"><label className={label} htmlFor="p-name">Nombre</label>
             <input id="p-name" required value={promo.name} onChange={(e) => setPromo({ ...promo, name: e.target.value })} placeholder="Ej.: Semana Brembo" className={input} /></div>
@@ -376,7 +376,7 @@ const MarginsTab: React.FC<MarginsTabProps> = ({ adminToken }) => {
             </tbody>
           </table>
         </div>
-      </div>
+      </details>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="bg-tech-card border border-tech-border p-6 rounded-2xl">

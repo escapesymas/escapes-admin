@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as Icons from 'lucide-react';
 import { SessionDetailModal } from '../modals/SessionDetailModal';
 import { HighlightsPanel } from '../analytics/HighlightsPanel';
-import { ConversionPanel } from '../analytics/ConversionPanel';
 import { VisitorList } from '../analytics/VisitorList';
 import { DeviceIcon, ReferrerBadge, formatSecondsAgo, TIER_RANK } from '../analytics/analyticsUi';
 import type { RealtimeData, RealtimeActiveUser, VisitorInsights, VisitorListItem } from '../../types/analytics';
@@ -99,7 +98,7 @@ const Kpi: React.FC<{
   );
 };
 
-type SubTab = 'highlights' | 'realtime' | 'conversion' | 'overview' | 'pages' | 'sources' | 'tech';
+type SubTab = 'highlights' | 'realtime' | 'overview' | 'pages' | 'tech';
 
 export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ adminToken, onOnlineCountChange }) => {
   const [range, setRange] = useState<TimeRange>('today');
@@ -329,7 +328,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ adminToken, onOnline
       )}
 
       {/* 2. Indicadores: lo más relevante a simple vista */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Kpi
           icon={Icons.Radio}
           tone="emerald"
@@ -338,13 +337,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ adminToken, onOnline
           label="En línea ahora"
           sub={<>{realtime?.online15m || 0} en 15 min{hotNow > 0 && <span className="text-orange-300"> · {hotNow} {hotNow === 1 ? 'caliente' : 'calientes'}</span>}</>}
           onClick={() => setActiveSubTab('realtime')}
-        />
-        <Kpi
-          icon={Icons.Users}
-          tone="yellow"
-          value={stats?.overview.totalVisitors ?? (loading ? '...' : 0)}
-          label={`Visitantes únicos (${RANGE_LABEL[range]})`}
-          sub={`${stats?.overview.totalPageviews ?? 0} págs · ${stats?.overview.avgPagesPerVisit ?? 0} por visita · ${stats?.overview.mobilePercent ?? 0}% móvil`}
         />
         <Kpi
           icon={Icons.Flame}
@@ -356,31 +348,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ adminToken, onOnline
             : 'Varias páginas o acciones importantes'}
           onClick={() => setActiveSubTab('highlights')}
         />
-        <Kpi
-          icon={Icons.ShoppingCart}
-          tone="yellow"
-          value={insights?.summary.funnel.addToCart ?? (loading ? '...' : 0)}
-          label="Añadieron al carrito"
-          sub={insights && insights.summary.cartValue > 0 ? `${formatEuros(insights.summary.cartValue)} en carritos` : 'Nadie en este periodo'}
-          onClick={() => setActiveSubTab('conversion')}
-        />
-        <Kpi
-          icon={Icons.CreditCard}
-          tone="pink"
-          value={insights?.summary.funnel.checkout ?? (loading ? '...' : 0)}
-          label="Empezaron a pagar"
-          sub={insights?.summary.funnel.purchase === 1 ? '1 compra registrada' : `${insights?.summary.funnel.purchase ?? 0} compras registradas`}
-          onClick={() => setActiveSubTab('conversion')}
-        />
-        <Kpi
-          icon={Icons.Search}
-          tone="purple"
-          value={stats?.overview.googleVisitors ?? (loading ? '...' : 0)}
-          label="Desde Google"
-          sub={stats && stats.overview.totalVisitors > 0
-            ? `${Math.round((stats.overview.googleVisitors / stats.overview.totalVisitors) * 100)}% del total`
-            : 'Búsquedas SEO'}
-        />
       </div>
 
       {/* 3. Navegación por Subpestañas del Módulo */}
@@ -389,10 +356,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ adminToken, onOnline
         {([
           { id: 'highlights', label: `Destacados (${insights ? insights.summary.tiers.hot + insights.summary.tiers.engaged : 0})`, icon: Icons.Flame, iconCls: 'text-orange-400' },
           { id: 'realtime', label: `En directo (${realtime?.users.length || 0})`, icon: Icons.Radio, iconCls: 'text-emerald-400' },
-          { id: 'conversion', label: 'Conversión y búsquedas', icon: Icons.TrendingUp, iconCls: '' },
           { id: 'overview', label: 'Evolución temporal', icon: Icons.BarChart2, iconCls: '' },
           { id: 'pages', label: `Páginas y modelos (${stats?.topPages.length || 0})`, icon: Icons.FileText, iconCls: '' },
-          { id: 'sources', label: 'Fuentes y ciudades', icon: Icons.Compass, iconCls: '' },
           { id: 'tech', label: 'Dispositivos y SO', icon: Icons.Cpu, iconCls: '' },
         ] as { id: SubTab; label: string; icon: React.ElementType; iconCls: string }[]).map((t) => {
           const Icon = t.icon;
@@ -418,10 +383,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ adminToken, onOnline
         <HighlightsPanel insights={insights} loading={loading} rangeLabel={RANGE_LABEL[range]} onSelect={setSelectedSessionId} />
       )}
 
-      {/* 4b. CONTENIDO: EMBUDO, EVENTOS Y BÚSQUEDAS */}
-      {activeSubTab === 'conversion' && (
-        <ConversionPanel insights={insights} loading={loading} rangeLabel={RANGE_LABEL[range]} />
-      )}
+      
 
       {/* 4c. CONTENIDO: SUBPESTAÑA EN DIRECTO */}
       {activeSubTab === 'realtime' && (
@@ -810,61 +772,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ adminToken, onOnline
         </div>
       )}
 
-      {/* 7. CONTENIDO: SUBPESTAÑA FUENTES Y CIUDADES */}
-      {activeSubTab === 'sources' && stats && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Canales y Referrers */}
-          <div className="bg-tech-card border border-tech-border rounded-md shadow-xl p-6">
-            <h3 className="text-sm font-mono uppercase tracking-wider mb-4 flex items-center gap-2 text-tech-text border-b border-tech-border pb-3">
-              <Icons.Compass className="w-4 h-4 text-tech-yellow" />
-              Canales de Entrada / Referrers
-            </h3>
-            <div className="space-y-3">
-              {stats.topReferrers.map((ref) => {
-                const total = stats.overview.totalVisitors || 1;
-                const pct = Math.round((ref.visitors / total) * 100);
-                return (
-                  <div key={ref.domain} className="bg-tech-carbon p-3 rounded border border-tech-border">
-                    <div className="flex justify-between items-center text-xs font-mono mb-1.5">
-                      <span className="font-bold text-tech-text">{ref.domain}</span>
-                      <span className="text-tech-yellow font-mono">
-                        {ref.visitors} visitantes ({pct}%)
-                      </span>
-                    </div>
-                    <div className="w-full bg-[#1a1b1e] h-1.5 rounded-sm overflow-hidden border border-tech-border/50">
-                      <div className="bg-tech-yellow h-full transition-all duration-500" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Ranking de Ciudades */}
-          <div className="bg-tech-card border border-tech-border rounded-md shadow-xl p-6">
-            <h3 className="text-sm font-mono uppercase tracking-wider mb-4 flex items-center gap-2 text-tech-text border-b border-tech-border pb-3">
-              <Icons.MapPin className="w-4 h-4 text-tech-yellow" />
-              Top Ciudades y Provincias
-            </h3>
-            <div className="divide-y divide-tech-border max-h-[420px] overflow-y-auto">
-              {stats.topLocations.map((loc, idx) => (
-                <div key={idx} className="py-2.5 flex items-center justify-between text-xs font-mono">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-tech-muted w-5">#{idx + 1}</span>
-                    <span className="text-tech-text font-medium">{loc.city}</span>
-                    <span className="text-[10px] text-tech-muted">
-                      ({loc.region ? `${loc.region}, ` : ''}{loc.country})
-                    </span>
-                  </div>
-                  <span className="text-tech-yellow font-bold">
-                    {loc.visitors} {loc.visitors === 1 ? 'visita' : 'visitas'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      
 
       {/* 8. CONTENIDO: SUBPESTAÑA TECNOLOGÍA (DISPOSITIVOS, SO, BROWSERS) */}
       {activeSubTab === 'tech' && stats && (
