@@ -293,8 +293,12 @@ const SyncTab = () => {
           </div>
         )}
 
-        {/* Buttons to trigger sync */}
-        <div className="flex flex-wrap gap-4 pt-2">
+        {/* Botones de sincronización a mano: plegados, son para cuando falla la automática */}
+        <details className="pt-2 group">
+          <summary className="cursor-pointer select-none text-[10px] font-black uppercase tracking-widest text-tech-muted hover:text-tech-text flex items-center gap-2">
+            <Icons.Wrench size={13} /> Lanzar sincronización del catálogo a mano (uso excepcional)
+          </summary>
+        <div className="flex flex-wrap gap-4 pt-3">
           <button
             onClick={() => triggerCatalogSync('HardPart')}
             disabled={isCatalogSyncing || triggeringCatalog !== null}
@@ -332,6 +336,7 @@ const SyncTab = () => {
             Sincronizar Precios
           </button>
         </div>
+        </details>
       </div>
 
       {/* Image Downloader section */}
@@ -462,8 +467,12 @@ const SyncTab = () => {
           </div>
         )}
 
-        {/* Buttons to control images downloader */}
-        <div className="flex flex-wrap gap-4 pt-2">
+        {/* Botones del descargador: plegados */}
+        <details className="pt-2 group">
+          <summary className="cursor-pointer select-none text-[10px] font-black uppercase tracking-widest text-tech-muted hover:text-tech-text flex items-center gap-2">
+            <Icons.Wrench size={13} /> Descargador de imágenes (uso excepcional)
+          </summary>
+        <div className="flex flex-wrap gap-4 pt-3">
           {!images.running ? (
             <button
               onClick={() => controlImagesDownloader('start')}
@@ -506,6 +515,7 @@ const SyncTab = () => {
             </>
           )}
         </div>
+        </details>
       </div>
 
       {/* Stock Auto-Sync section */}
@@ -554,7 +564,15 @@ const SyncTab = () => {
         </div>
       </div>
 
-      <CatalogEnrichPanel />
+      {/* Agrupación de variantes: plegada (uso excepcional) */}
+      <details className="bg-tech-card border border-tech-border rounded-2xl p-6 shadow-lg shadow-black/40 group">
+        <summary className="cursor-pointer select-none text-md font-black uppercase tracking-tighter italic text-zinc-200 flex items-center gap-2">
+          <Icons.Wrench className="w-5 w-5 text-tech-yellow" /> Agrupar variantes y archivar duplicados (uso excepcional)
+        </summary>
+        <div className="pt-4">
+          <CatalogEnrichPanel />
+        </div>
+      </details>
     </div>
   );
 };

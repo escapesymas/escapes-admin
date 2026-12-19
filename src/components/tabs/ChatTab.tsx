@@ -5,14 +5,13 @@ import { useToast } from '../ToastContext';
 import { formatPrice } from '../../utils/format';
 import { ProductPicker } from '../chat/ProductPicker';
 import { OrderBuilder, type DraftLine, type OrderPreview } from '../chat/OrderBuilder';
-import { ChatSales } from '../chat/ChatSales';
 import { MyCommissions } from '../chat/MyCommissions';
 import { AgentsManager } from '../chat/AgentsManager';
 import { QuickReplyPicker, QuickRepliesManager, useQuickReplies, fillReply } from '../chat/QuickReplies';
 import { CustomerProfile } from '../chat/CustomerProfile';
-import { ChatStats } from '../chat/ChatStats';
 import { AiChats } from '../chat/AiChats';
 import { isPushNotificationSupported, getCurrentSubscription, subscribeToPushNotifications, registerServiceWorker, isIOS, isStandalonePWA } from '../../utils/pushNotificationManager';
+import { AdvisorsTab } from '../tabs/AdvisorsTab';
 
 /**
  * Chat con clientes: conversaciones que el asistente IA ha pasado a un asesor
@@ -158,7 +157,7 @@ const MessageBody: React.FC<{ m: Message; onOpenImage?: (url: string) => void }>
 
 const ChatTab: React.FC<ChatTabProps> = ({ adminToken, initialConversationId, onSummaryChange, isAdvisor = false, compact = false }) => {
   const { showToast } = useToast();
-  const [view, setView] = useState<'chats' | 'sales' | 'commissions' | 'agents' | 'stats' | 'ai'>('chats');
+  const [view, setView] = useState<'chats' | 'commissions' | 'agents' | 'advisors' | 'ai'>('chats');
   const [myOnline, setMyOnline] = useState(false);
   const [myPaused, setMyPaused] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
@@ -711,7 +710,7 @@ const ChatTab: React.FC<ChatTabProps> = ({ adminToken, initialConversationId, on
       <div className={`flex flex-wrap gap-2 text-[10px] font-mono uppercase ${compact ? 'hidden' : ''}`}>
         {([
           ['chats', 'Conversaciones', Icons.MessagesSquare],
-          ...(isAdvisor ? [] : [['ai', 'Conversaciones IA', Icons.Bot], ['sales', 'Ventas del chat', Icons.BadgeEuro], ['stats', 'Estadísticas', Icons.BarChart3], ['agents', 'Asesores', Icons.Users]] as const),
+          ...(isAdvisor ? [] : [['ai', 'Conversaciones IA', Icons.Bot], ['advisors', 'Comisiones del equipo', Icons.HandCoins], ['agents', 'Equipo', Icons.Users]] as const),
           ['commissions', 'Mis comisiones', Icons.Wallet],
         ] as const).map(([v, label, Icon]) => (
           <button key={v} onClick={() => setView(v)}
@@ -727,10 +726,8 @@ const ChatTab: React.FC<ChatTabProps> = ({ adminToken, initialConversationId, on
         <AiChats adminToken={adminToken} onOpenConversation={(id) => { setScope('closed'); setSelectedId(id); setView('chats'); }} />
       )}
 
-      {view === 'stats' && !isAdvisor && <ChatStats adminToken={adminToken} />}
-
-      {view === 'sales' && !isAdvisor && (
-        <ChatSales adminToken={adminToken} onOpenConversation={(id) => { setScope('closed'); setSelectedId(id); setView('chats'); }} />
+      {view === 'advisors' && !isAdvisor && (
+        <AdvisorsTab adminToken={adminToken} onOpenConversation={(id) => { setScope('closed'); setSelectedId(id); setView('chats'); }} />
       )}
 
       {view === 'commissions' && (

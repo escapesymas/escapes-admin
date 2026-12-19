@@ -76,16 +76,11 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
   const fetchCarts = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      // Try carts-list action (standard backend endpoint)
-      let res = await fetch(`/api/admin?action=carts-list`, {
+      // «active-carts» no existe en el backend (respondía 400): era un
+      // fallback muerto (19/12/2026).
+      const res = await fetch(`/api/admin?action=carts-list`, {
         headers: { 'Authorization': `Bearer ${adminToken}` }
       });
-      
-      if (!res.ok) {
-        res = await fetch(`/api/admin?action=active-carts`, {
-          headers: { 'Authorization': `Bearer ${adminToken}` }
-        });
-      }
 
       if (res.ok) {
         const data = await res.json();

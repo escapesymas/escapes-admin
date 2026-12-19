@@ -122,7 +122,9 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
   const [filters, setFilters] = useState<Record<string, string>>({
     brand: '', category_id: '', category2_id: '', category3_id: '',
     stock_min: '', stock_max: '', price_min: '', price_max: '',
-    dropshipping: '', ondemand: '', status: '', barcode: '', supplier_code: ''
+    dropshipping: '', ondemand: '', status: '', barcode: '', supplier_code: '',
+    // Productos con reseñas sin moderar (se moderan en la ficha del producto).
+    has_pending_reviews: ''
   });
 
   const toggleColumn = (key: ColumnKey) => {
@@ -487,6 +489,13 @@ const ProductsTab: React.FC<ProductsTabProps> = ({
                 <option value="">Todos</option>
                 <option value="true">Sí</option>
                 <option value="false">No</option>
+              </select>
+            </div>
+            <div>
+              <label className={filterLabelCls}>Reseñas</label>
+              <select className={filterInputCls} value={filters.has_pending_reviews} onChange={e => updateFilter('has_pending_reviews', e.target.value)}>
+                <option value="">Todas</option>
+                <option value="1">Solo con reseñas sin moderar</option>
               </select>
             </div>
             <div>

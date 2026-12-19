@@ -7,14 +7,10 @@ import ProductsTab from './tabs/ProductsTab';
 import OrdersTab from './tabs/OrdersTab';
 import ShippingTab from './tabs/ShippingTab';
 import CouponsTab from './tabs/CouponsTab';
-import SeoTab from './tabs/SeoTab';
 import MarginsTab from './tabs/MarginsTab';
 import CartsTab from './tabs/CartsTab';
-import ReviewsTab from './tabs/ReviewsTab';
-import SocialContentTab from './tabs/SocialContentTab';
 import { AccountSecurity } from './security/AccountSecurity';
 import ChatTab from './tabs/ChatTab';
-import { AdvisorsTab } from './tabs/AdvisorsTab';
 import { AgentNotifications } from './chat/AgentNotifications';
 import { AgentLegalGate } from './chat/AgentLegalGate';
 import { AdminLayout } from './layout/AdminLayout';
@@ -38,8 +34,11 @@ import type { Order, Product, User, Cart, CartItem, OrderNote, OrderItem, AdminS
 
 /** Último módulo abierto: al recargar (o reabrir la app de inicio del iPhone) se vuelve a él, no al Dashboard. */
 const TAB_KEY = 'escapes-admin-tab';
-const KNOWN_TABS = ['stats', 'analytics', 'orders', 'products', 'users', 'carts', 'coupons', 'shipping', 'seo', 'sync', 'margins',
-  'notifications', 'chat', 'advisors', 'accounting', 'reviews', 'social-content', 'settings', 'account-security'];
+// La pestaña «seo» (Auto-Linking) se retiró el 19/12/2026: la tabla estaba vacía y
+// nadie leía lo que se guardaba (ni la tienda ni el panel). El SEO real son las
+// páginas /escapes/marca/modelo, los sitemaps y el feed de Google.
+const KNOWN_TABS = ['stats', 'analytics', 'orders', 'products', 'users', 'carts', 'coupons', 'shipping', 'sync', 'margins',
+  'notifications', 'chat', 'accounting', 'settings', 'account-security'];
 const savedTab = (isAdvisor: boolean): string => {
   let tab: string | null = null;
   try { tab = localStorage.getItem(TAB_KEY); } catch { /* sin almacenamiento: Dashboard */ }
@@ -62,7 +61,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
   const [pendingChatId, setPendingChatId] = useState<number | null>(null);
   // Pedido a abrir cuando lleguen los pedidos (enlace de un aviso: /?tab=orders&order=123).
   const [pendingOrderId, setPendingOrderId] = useState<number | null>(null);
-  const [pendingSlotId, setPendingSlotId] = useState<number | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -77,12 +75,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [users, setUsers] = useState<User[]>([]);
-  const [carts, setCarts] = useState<Cart[]>([]);
-  const [cartsSubTab, setCartsSubTab] = useState<'current' | 'abandoned'>('current');
+  // Contadores del menú (19/12/2026): antes el panel pedía las listas enteras de
+  // pedidos, usuarios y carritos cada 5 s solo para poner un número en una
+  // insignia. Ahora solo hay COUNTs y las listas se piden al abrir su pestaña.
+  const [counters, setCounters] = useState({ pendingOrders: 0, activeCarts: 0, pendingReviews: 0 });
   const [sendingEmailId, setSendingEmailId] = useState<number | null>(null);
-  // Los asesores no cargan pedidos, usuarios ni carritos: sin pantalla de carga.
-  const [loading, setLoading] = useState(!isAdvisor);
-  const [error, setError] = useState<string | null>(null);
 
   // Products Search & Pagination
   const [productSearch, setProductSearch] = useState('');
@@ -177,11 +174,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       const tab = u.searchParams.get('tab');
       const order = parseInt(u.searchParams.get('order') || '');
       const chat = parseInt(u.searchParams.get('chat') || '');
-      const slot = parseInt(u.searchParams.get('slot') || '');
       if (tab && (!isAdvisor || tab === 'chat' || tab === 'account-security')) setActiveTab(tab);
       if (Number.isFinite(order)) setPendingOrderId(order);
       if (Number.isFinite(chat)) setPendingChatId(chat);
-      if (Number.isFinite(slot)) setPendingSlotId(slot);
     } catch { /* enlace no válido: se ignora */ }
   };
 
@@ -289,66 +284,65 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
     }
   };
 
-  const fetchData = async (isSilent = false) => {
-    if (!isSilent) setLoading(true);
-    setError(null);
+  /**
+   * Contadores del menú: solo COUNTs. Antes esto pedía las listas enteras de
+   * pedidos, usuarios y carritos cada 5 s (440.000 llamadas en 24 días) para
+   * pintar tres insignias.
+   */
+  const fetchCounters = async () => {
     try {
-      // 2. Fetch Orders List
-      const ordersRes = await fetch(`/api/admin?action=orders-list`, { headers: authHeaders() });
-      if (ordersRes.status === 401) {
-        onLogout();
-        return;
+      const res = await fetch(`/api/admin?action=dashboard-counters`, { headers: authHeaders() });
+      if (res.status === 401) { onLogout(); return; }
+      if (res.ok) {
+        const d = await res.json();
+        setCounters({
+          pendingOrders: Number(d.pendingOrders) || 0,
+          activeCarts: Number(d.activeCarts) || 0,
+          pendingReviews: Number(d.pendingReviews) || 0,
+        });
       }
-      if (ordersRes.ok) {
-        const ordersData = await ordersRes.json();
-        setOrders(Array.isArray(ordersData) ? ordersData : (ordersData.orders || []));
-      }
+    } catch { /* se reintenta al siguiente */ }
+  };
 
-      // 3. Fetch Users List
-      const usersRes = await fetch(`/api/admin?action=users-list`, { headers: authHeaders() });
-      if (usersRes.status === 401) {
-        onLogout();
-        return;
+  /** La lista de pedidos: solo cuando su pestaña está abierta (o hay un pedido que abrir). */
+  const fetchOrders = async () => {
+    try {
+      const res = await fetch(`/api/admin?action=orders-list`, { headers: authHeaders() });
+      if (res.status === 401) { onLogout(); return; }
+      if (res.ok) {
+        const d = await res.json();
+        setOrders(Array.isArray(d) ? d : (d.orders || []));
       }
-      if (usersRes.ok) {
-        const usersData = await usersRes.json();
-        setUsers(Array.isArray(usersData) ? usersData : []);
-      }
+    } catch { /* se reintenta al siguiente */ }
+  };
 
-      // 4. Fetch Carts List
-      const cartsRes = await fetch(`/api/admin?action=carts-list`, { headers: authHeaders() });
-      if (cartsRes.status === 401) {
-        onLogout();
-        return;
+  /** La lista de clientes: solo cuando su pestaña está abierta. */
+  const fetchUsers = async () => {
+    try {
+      const res = await fetch(`/api/admin?action=users-list`, { headers: authHeaders() });
+      if (res.status === 401) { onLogout(); return; }
+      if (res.ok) {
+        const d = await res.json();
+        setUsers(Array.isArray(d) ? d : []);
       }
-      if (cartsRes.ok) {
-        const cartsData = await cartsRes.json();
-        setCarts(Array.isArray(cartsData) ? cartsData : []);
-      }
-
-    } catch (err) {
-      console.error('[FETCH ADMIN DATA ERROR]:', err);
-      if (!isSilent) setError('Error al cargar datos desde el servidor. Comprueba la conexión.');
-    } finally {
-      if (!isSilent) setLoading(false);
-    }
+    } catch { /* se reintenta al siguiente */ }
   };
 
   const fetchInFlightRef = React.useRef(false);
 
   useEffect(() => {
     if (isAdvisor) return;
-    fetchData();
+    fetchCounters();
 
     const interval = setInterval(async () => {
       if (document.hidden || fetchInFlightRef.current) return;
       fetchInFlightRef.current = true;
       try {
-        await fetchData(true);
+        await fetchCounters();
       } finally {
         fetchInFlightRef.current = false;
       }
-    }, 5000);
+    }, 15_000);
 
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -425,7 +419,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       });
       if (response.ok) {
         setSelectedOrder(null);
-        fetchData();
+        fetchOrders();
+        fetchCounters();
         showToast(`Pedido #${orderId} cambiado a «${STATUS_LABELS[status] || status}».`, 'success');
       } else {
         showToast('No se pudo cambiar el estado del pedido.', 'error');
@@ -445,7 +440,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       });
       if (response.ok) {
         showToast(`Se han actualizado ${orderIds.length} pedidos.`, 'success');
-        fetchData();
+        fetchOrders();
+        fetchCounters();
       } else {
         const errText = await response.text();
         showToast(`Fallo: ${errText}`, 'error');
@@ -466,7 +462,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       if (response.ok) {
         showToast('¡Pedido eliminado con éxito!', 'success');
         setSelectedOrder(null);
-        fetchData();
+        fetchOrders();
+        fetchCounters();
       } else {
         const errText = await response.text();
         let errMsg = errText;
@@ -491,7 +488,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       });
       if (response.ok) {
         showToast('¡Carrito archivado en abandonados con éxito!', 'success');
-        fetchData(true);
+        fetchCounters();
       } else {
         const errText = await response.text();
         let errMsg = errText;
@@ -547,7 +544,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       });
       if (res.ok) {
         showToast('¡Carrito eliminado de forma permanente con éxito!', 'success');
-        fetchData(true);
+        fetchCounters();
       } else {
         showToast('Error al eliminar permanentemente.', 'error');
       }
@@ -566,7 +563,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       });
       if (response.ok) {
         showToast('¡Producto eliminado con éxito!', 'success');
-        fetchData();
+        fetchProductsList();
       } else {
         const errText = await response.text();
         let errMsg = errText;
@@ -594,21 +591,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       if (response.ok) {
         setShowProductForm(null);
         setEditingProduct(null);
-        fetchData();
+        fetchProductsList();
       }
     } catch (e) {
       console.error(e);
     }
   };
-
-  if (loading && orders.length === 0) {
-    return (
-      <div className="h-screen bg-tech-carbon flex flex-col items-center justify-center text-tech-text font-sans">
-        <Icons.Loader2 className="w-12 h-12 text-tech-yellow animate-spin mb-4" />
-        <span className="text-tech-muted text-xs font-bold uppercase tracking-widest italic animate-pulse">Sincronizando Base de Datos...</span>
-      </div>
-    );
-  }
 
   // Ventana compacta del programa de escritorio (?compacto=1): solo el chat,
   // sin menú ni cabecera; con el ancho de móvil enseña la lista o la conversación.
@@ -627,8 +615,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       onLogout={onLogout} 
       activeTab={activeTab} 
       setActiveTab={setActiveTab}
-      pendingOrdersCount={orders.filter(o => o.status === 'pending').length}
-      activeCartsCount={carts.length}
+      pendingOrdersCount={counters.pendingOrders}
+      activeCartsCount={counters.activeCarts}
+      pendingReviewsCount={counters.pendingReviews}
       unreadNotificationsCount={unreadNotifications}
       chatPendingCount={chatPending}
       onlineUsersCount={onlineUsersCount}
@@ -636,12 +625,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
     >
       {isAdvisor && <AgentLegalGate adminToken={adminToken} onLogout={onLogout} />}
       <div className={`min-w-0 max-w-full ${activeTab === 'chat' ? 'p-4 sm:p-6' : 'p-4 sm:p-6 md:p-10'}`}>
-        {error && (
-          <div className="mb-6 p-4 bg-red-950/20 border border-red-900/30 text-red-400 text-xs rounded-xl flex items-center gap-3">
-            <Icons.AlertTriangle className="w-5 h-5 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
         <ErrorBoundary fallbackTitle="Error al cargar el panel">
 
         {/* Tab Header */}
@@ -655,16 +638,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
               {activeTab === 'users' && 'Usuarios Registrados'}
               {activeTab === 'coupons' && 'Cupones de Descuento'}
               {activeTab === 'shipping' && 'Zonas y Tarifas de Envío'}
-              {activeTab === 'seo' && 'SEO Auto-Linking'}
               {activeTab === 'sync' && 'Consola de Sincronización (Bihr)'}
               {activeTab === 'margins' && 'Precios y Márgenes'}
               {activeTab === 'notifications' && 'Avisos del panel'}
               {activeTab === 'settings' && 'Ajustes'}
               {activeTab === 'chat' && 'Chat con clientes'}
-              {activeTab === 'advisors' && 'Asesores y comisiones'}
               {activeTab === 'accounting' && 'Contabilidad y Facturación'}
-              {activeTab === 'reviews' && 'Gestión de Reseñas y Valoraciones'}
-              {activeTab === 'social-content' && 'Contenido para TikTok'}
               {activeTab === 'account-security' && 'Seguridad de tu cuenta'}
             </h1>
             <p className="text-tech-muted text-xs mt-1 font-medium">
@@ -675,16 +654,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
               {activeTab === 'users' && 'Lista de clientes activos y su rango de fidelización.'}
               {activeTab === 'coupons' && 'Crea, edita o elimina cupones de marketing y campañas.'}
               {activeTab === 'shipping' && 'Configura los métodos de envío, zonas geográficas y umbrales de envío gratis.'}
-              {activeTab === 'seo' && 'Gestiona el diccionario de palabras clave del enlazado interno dofollow.'}
               {activeTab === 'sync' && 'Monitorea e inicia la sincronización de catálogos e imágenes del distribuidor.'}
               {activeTab === 'margins' && 'Configura márgenes por marca, categoría o globales y ejecuta el recálculo masivo de precios.'}
               {activeTab === 'notifications' && 'Historial de los avisos del panel.'}
               {activeTab === 'settings' && 'Avisos del panel, informes por correo y estado del servidor.'}
               {activeTab === 'chat' && (isAdvisor ? 'Clientes que el asistente IA te ha pasado. Responde aquí.' : 'Clientes que el asistente IA te ha pasado. Responde aquí y ajusta tu horario de atención.')}
-              {activeTab === 'advisors' && 'Rendimiento de cada asesor, su % de comisión, lo que hay que pagarle y avisos al equipo.'}
               {activeTab === 'accounting' && 'Analíticas financieras, libro de ventas, IVA repercutido y descarga de facturas PDF.'}
-              {activeTab === 'reviews' && 'Modera, aprueba, rechaza y administra las opiniones dejadas por los clientes.'}
-              {activeTab === 'social-content' && 'Calendario de publicaciones con copy e imágenes generadas por IA, listas para subir.'}
               {activeTab === 'account-security' && 'Verificación en dos pasos: Face ID / huella, Google Authenticator, códigos de recuperación y programas de escritorio recordados.'}
             </p>
           </div>
@@ -776,12 +751,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
           <UsersTab
             users={users}
             orders={orders}
-            carts={carts}
             adminWpId={adminWpId}
             adminEmail={adminEmail}
             adminToken={adminToken}
-            onUserSaved={() => fetchData(true)}
-            onRefreshCarts={() => fetchData(true)}
+            onUserSaved={() => fetchUsers()}
             onSelectOrder={(order) => setSelectedOrder(order)}
             onDeleteOrder={(id) => setOrderDeletingId(id)}
             onCreateOrderForUser={(user) => {
@@ -808,10 +781,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
           </div>
         )}
 
-        {activeTab === 'seo' && (
-          <SeoTab adminWpId={adminWpId} adminEmail={adminEmail} adminToken={adminToken} />
-        )}
-
         {activeTab === 'sync' && (
           <SyncTab />
         )}
@@ -822,10 +791,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
 
         {activeTab === 'chat' && (
           <ChatTab adminToken={adminToken} initialConversationId={pendingChatId} onSummaryChange={setChatPending} isAdvisor={isAdvisor} />
-        )}
-
-        {activeTab === 'advisors' && !isAdvisor && (
-          <AdvisorsTab adminToken={adminToken} onOpenConversation={(id) => { setPendingChatId(id); setActiveTab('chat'); }} />
         )}
 
         {activeTab === 'notifications' && (
@@ -844,15 +809,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
           <AccountingTab adminWpId={adminWpId} adminEmail={adminEmail} adminToken={adminToken} />
         )}
 
-        {activeTab === 'reviews' && (
-          <ReviewsTab adminWpId={adminWpId} adminEmail={adminEmail} adminToken={adminToken} onReviewsUpdated={() => fetchData(true)} />
-        )}
-
         {activeTab === 'account-security' && <AccountSecurity adminToken={adminToken} />}
 
-        {activeTab === 'social-content' && (
-          <SocialContentTab adminToken={adminToken} initialSlotId={pendingSlotId} />
-        )}
         </ErrorBoundary>
       </div>
 
@@ -995,7 +953,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                               items: data.items
                             });
                             setIsEditingOrderItems(false);
-                            fetchData(true);
+                            fetchOrders();
                           } else {
                             showToast(data.error || 'Error al actualizar los productos del pedido', 'error');
                           }
@@ -1273,7 +1231,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                           dropshippingStatus: 'pending_bihr',
                           bihrTicketId: data.ticketId
                         });
-                        fetchData(true);
+                        fetchOrders();
                       } catch (err) {
                         showToast((err as Error).message, 'error');
                       }
@@ -1301,7 +1259,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                           trackingNumber: data.trackingNumber,
                           trackingUrl: data.trackingUrl
                         });
-                        fetchData(true);
+                        fetchOrders();
                       } catch (err) {
                         showToast((err as Error).message, 'error');
                       }
@@ -1497,7 +1455,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
           onSuccess={() => {
             setShowOrderCreationModal(false);
             setInitialUserForOrder(null);
-            fetchData();
+            fetchOrders();
+            fetchCounters();
           }}
           showToast={showToast}
         />
@@ -1564,7 +1523,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
               showToast('Reembolso procesado correctamente.');
               setSelectedOrder({ ...selectedOrder, refunded_amount: (selectedOrder.refunded_amount || 0) + Math.round(parseFloat(refundAmount) * 100) });
               setRefundAmount('');
-              fetchData();
+              fetchOrders();
             } else {
               showToast(`Error Stripe: ${data.error}`, 'error');
             }

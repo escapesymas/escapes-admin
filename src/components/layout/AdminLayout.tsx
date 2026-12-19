@@ -113,14 +113,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     {
       id: 'clientes', label: 'Clientes', items: [
         { id: 'chat', label: 'Chat', icon: Icons.MessagesSquare, badge: chatPendingCount, alert: true },
-        { id: 'advisors', label: 'Asesores', icon: Icons.HandCoins },
-        { id: 'reviews', label: 'Reseñas', icon: Icons.Star, badge: pendingReviewsCount, alert: true },
         { id: 'users', label: 'Usuarios', icon: Icons.Users },
       ],
     },
     {
       id: 'catalogo', label: 'Catálogo', items: [
-        { id: 'products', label: 'Productos', icon: Icons.Package },
+        // Las reseñas ya no tienen pestaña propia: se moderan en la ficha del
+        // producto, así que el contador va en «Productos».
+        { id: 'products', label: 'Productos', icon: Icons.Package, badge: pendingReviewsCount, alert: true },
         { id: 'margins', label: 'Precios y márgenes', icon: Icons.TrendingUp },
         { id: 'sync', label: 'Sincronización', icon: Icons.RefreshCw },
       ],
@@ -128,8 +128,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     {
       id: 'marketing', label: 'Marketing', items: [
         { id: 'analytics', label: 'Estadísticas web', icon: Icons.Activity, badge: onlineUsersCount > 0 ? onlineUsersCount : undefined, live: true },
-        { id: 'seo', label: 'SEO', icon: Icons.Link2 },
-        { id: 'social-content', label: 'Contenido TikTok', icon: Icons.Clapperboard },
       ],
     },
     {

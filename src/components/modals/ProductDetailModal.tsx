@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Icons from 'lucide-react';
 import type { Product, ProductCompatibilityEntry } from '../../types/admin';
 import { displayImage } from '../../utils/image';
+import ProductReviewsPanel from './ProductReviewsPanel';
 
 type ProductDetailStats = {
   all_time: { units_sold: number; revenue_cents: number; order_count: number };
@@ -49,6 +50,9 @@ type ProductDetailResponse = {
     /** Fecha prevista de reaprovisionamiento de Bihr (AAAA-MM-DD). */
     restockDate?: string | null;
   };
+  /** Reseñas del producto (se moderan aquí). */
+  review_count?: number;
+  pending_reviews?: number;
 };
 
 type RepairAttempt = { source: 'detalles' | 'catalogo' | 'zip' | 'api'; target: string; ok: boolean; detail: string };
@@ -146,7 +150,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ session, produc
   const [data, setData] = useState<ProductDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'sales' | 'details' | 'compatibility'>('sales');
+  const [tab, setTab] = useState<'sales' | 'details' | 'compatibility' | 'reviews'>('sales');
   const [activeImg, setActiveImg] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [repairing, setRepairing] = useState(false);
@@ -441,13 +445,14 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ session, produc
 
             {/* Tabs */}
             <div className="flex border-b border-tech-border px-3 md:px-6 sticky top-0 bg-tech-card z-10 overflow-x-auto custom-scrollbar">
-              {(['sales', 'details', 'compatibility'] as const).map(t => {
+              {(['sales', 'details', 'compatibility', 'reviews'] as const).map(t => {
                 const labels: Record<typeof t, string> = {
                   sales: 'Ventas',
                   details: 'Detalles',
                   compatibility: `Compatibilidad (${compat.length})`,
+                  reviews: `Reseñas (${data?.review_count ?? 0})`,
                 };
-                const Icon = t === 'sales' ? Icons.BarChart3 : t === 'details' ? Icons.Info : Icons.Bike;
+                const Icon = t === 'sales' ? Icons.BarChart3 : t === 'details' ? Icons.Info : t === 'reviews' ? Icons.Star : Icons.Bike;
                 return (
                   <button
                     key={t}
@@ -660,6 +665,15 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ session, produc
                     </div>
                   )}
                 </div>
+              )}
+
+              {/* Reseñas: se moderan aquí, dentro de la ficha del producto */}
+              {tab === 'reviews' && (
+                <ProductReviewsPanel
+                  adminToken={session?.token || session?.jwt || ''}
+                  productId={productId}
+                  onChanged={() => setReloadKey((k) => k + 1)}
+                />
               )}
             </div>
           </div>
