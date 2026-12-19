@@ -26,6 +26,8 @@ interface AdvisorRow {
   attended: number;
   avg_first_response_s: number | null;
   avg_rating: number | null;
+  /** El asistente IA sale como una fila más (no cobra comisión). */
+  is_ai?: boolean;
   ratings: number;
   sent: number;
   ordered: number;
@@ -295,11 +297,20 @@ export const AdvisorsTab: React.FC<{ adminToken: string; onOpenConversation: (id
             {data.agents.map((a) => (
               <tr key={a.id} className="border-b border-tech-border last:border-0 align-top">
                 <td className="p-3">
-                  <button onClick={() => setDetail(a)} className="text-tech-text hover:text-tech-yellow font-bold text-left">{a.name}</button>
-                  <p className="text-[10px] text-tech-muted flex items-center gap-1 mt-0.5">
-                    <span className={`w-1.5 h-1.5 rounded-full ${a.online ? (a.paused ? 'bg-amber-400' : 'bg-emerald-400') : 'bg-tech-border'}`} />
-                    {a.role === 'admin' ? 'Administrador' : a.online ? (a.paused ? 'En pausa' : 'Conectado') : 'Desconectado'}
-                  </p>
+                  {a.is_ai ? (
+                    <>
+                      <span className="text-tech-text font-bold">{a.name}</span>
+                      <p className="text-[10px] text-sky-400 mt-0.5">Atiende el chat de la web · no cobra comisión</p>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => setDetail(a)} className="text-tech-text hover:text-tech-yellow font-bold text-left">{a.name}</button>
+                      <p className="text-[10px] text-tech-muted flex items-center gap-1 mt-0.5">
+                        <span className={`w-1.5 h-1.5 rounded-full ${a.online ? (a.paused ? 'bg-amber-400' : 'bg-emerald-400') : 'bg-tech-border'}`} />
+                        {a.role === 'admin' ? 'Administrador' : a.online ? (a.paused ? 'En pausa' : 'Conectado') : 'Desconectado'}
+                      </p>
+                    </>
+                  )}
                   {a.role === 'asesor' && (
                     <p className={`text-[10px] mt-1 flex items-center gap-1 whitespace-nowrap ${a.legal?.current ? 'text-emerald-400' : 'text-amber-400'}`}
                       title={a.legal ? `Versión ${a.legal.version}${a.legal.emailed_at ? ` · copia enviada el ${fmtDate(a.legal.emailed_at)}` : ''}` : 'Se le pedirá al entrar en su panel'}>
@@ -310,6 +321,7 @@ export const AdvisorsTab: React.FC<{ adminToken: string; onOpenConversation: (id
                   )}
                 </td>
                 <td className="p-3 text-right">
+                  {a.is_ai ? <span className="text-tech-muted">—</span> : (
                   <div className="inline-flex items-center gap-1">
                     <input
                       value={shareDraft[a.id] ?? String(a.commission_share).replace('.', ',')}
@@ -323,12 +335,16 @@ export const AdvisorsTab: React.FC<{ adminToken: string; onOpenConversation: (id
                       <button onClick={() => saveShare(a)} title="Guardar" className="text-emerald-400 hover:text-emerald-300"><Icons.Check size={14} /></button>
                     )}
                   </div>
+                  )}
                 </td>
                 <td className="p-3 text-right text-tech-text">{a.attended}</td>
                 <td className="p-3 text-right text-tech-muted">{duration(a.avg_first_response_s)}</td>
                 <td className="p-3 text-right text-tech-muted">{a.avg_rating != null ? `${String(a.avg_rating).replace('.', ',')} ★ (${a.ratings})` : '—'}</td>
                 <td className="p-3 text-right text-tech-text">{a.paid} / {a.sent}{a.voided ? <span className="text-red-400"> · {a.voided} anul.</span> : null}</td>
-                <td className="p-3 text-right text-tech-text">{pct(a.conversion)}</td>
+                <td className="p-3 text-right text-tech-text"
+                  title={a.is_ai ? 'De cada conversación con el asistente, cuántas acabaron pidiendo a una persona' : undefined}>
+                  {pct(a.conversion)}
+                </td>
                 <td className="p-3 text-right text-tech-text">{formatPrice(a.revenue)}{a.avg_ticket != null && <p className="text-[10px] text-tech-muted">ticket {formatPrice(a.avg_ticket)}</p>}</td>
                 <td className="p-3 text-right text-tech-muted">{pctRaw(a.avg_discount_pct)}</td>
                 <td className="p-3 text-right text-emerald-400">
