@@ -262,7 +262,7 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
                     </div>
                   </td>
                   <td className="py-4 text-xs text-tech-muted font-medium">
-                    {order.shippingData?.address ? 'A domicilio' : 'General'}
+                    {order.shippingData?.address1 ? 'A domicilio' : 'General'}
                   </td>
                   <td className="py-4 font-black italic text-zinc-300 text-sm">{formatPrice(order.total)}</td>
                   <td className="py-4">

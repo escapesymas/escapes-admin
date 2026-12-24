@@ -3,9 +3,13 @@ export interface ShippingData {
   lastName?: string;
   email?: string;
   phone?: string;
-  address?: string;
-  zip?: string;
+  /** Las claves son las del formulario de envío de la tienda (ver CartView). */
+  address1?: string;
+  postcode?: string;
   city?: string;
+  nif?: string;
+  country?: string;
+  companyName?: string;
 }
 
 export interface OrderItem {
