@@ -5,6 +5,7 @@ import ConfirmModal from '../modals/ConfirmModal';
 import { formatPrice } from '../../utils/format';
 import { bulkChangeConfirm, type ChangeConfirm } from '../../utils/orderGuard';
 import type { Order } from '../../types/admin';
+import { direccionEntrega } from '../../utils/shipping';
 
 interface OrdersTabProps {
   orders: Order[];
@@ -261,8 +262,22 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
                       <span className="text-[10px] text-zinc-550 font-mono">{order.shippingData?.email}</span>
                     </div>
                   </td>
-                  <td className="py-4 text-xs text-tech-muted font-medium">
-                    {order.shippingData?.address1 ? 'A domicilio' : 'General'}
+                  <td className="py-4 text-xs font-medium">
+                    {(() => {
+                      const dir = direccionEntrega(order.shippingData);
+                      if (dir.faltaCalle) {
+                        return (
+                          <span className="text-amber-500 font-bold uppercase" title="El cliente no escribió la calle: hay que preguntársela antes de enviar">
+                            Sin calle
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="text-tech-muted" title={`${dir.calle}, ${dir.linea2}`}>
+                          A domicilio
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td className="py-4 font-black italic text-zinc-300 text-sm">{formatPrice(order.total)}</td>
                   <td className="py-4">

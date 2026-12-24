@@ -10,6 +10,10 @@ export interface ShippingData {
   nif?: string;
   country?: string;
   companyName?: string;
+  province?: string;
+  /** Claves antiguas (pedidos viejos): se leen como reserva. */
+  address?: string;
+  zip?: string;
 }
 
 export interface OrderItem {

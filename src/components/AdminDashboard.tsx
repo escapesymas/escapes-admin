@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import * as Icons from 'lucide-react';
 import AccountingTab from './AccountingTab';
+import { direccionEntrega } from '../utils/shipping';
 import SyncTab from './tabs/SyncTab';
 import UsersTab from './tabs/UsersTab';
 import ProductsTab from './tabs/ProductsTab';
@@ -902,9 +903,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
 
               <div className="bg-[#1a1b1e]/50 p-4 border border-tech-border rounded-xl">
                 <h4 className="text-[10px] font-black uppercase tracking-widest text-tech-muted mb-3">Dirección de Entrega</h4>
-                <p className="text-zinc-300 font-medium">{selectedOrder.shippingData?.address1}</p>
-                <p className="text-[#cbd5e1]">{selectedOrder.shippingData?.postcode} - {selectedOrder.shippingData?.city}</p>
-                <p className="text-tech-muted text-[10px] uppercase font-bold mt-1">España (Península / Baleares)</p>
+                {(() => {
+                  const dir = direccionEntrega(selectedOrder.shippingData);
+                  if (!dir.calle && !dir.ciudad) {
+                    return <p className="text-zinc-500 font-medium italic">Sin datos de envío.</p>;
+                  }
+                  return (
+                    <>
+                      <p className="text-zinc-300 font-medium">{dir.calle || <span className="text-red-400 font-bold">FALTA LA CALLE</span>}</p>
+                      <p className="text-[#cbd5e1]">{dir.linea2 || '—'}</p>
+                      {dir.nif && <p className="text-[#cbd5e1] mt-1">NIF/CIF: {dir.nif}</p>}
+                      <p className="text-tech-muted text-[10px] uppercase font-bold mt-1">España (Península / Baleares)</p>
+                    </>
+                  );
+                })()}
               </div>
             </div>
 
