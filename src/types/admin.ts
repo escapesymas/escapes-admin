@@ -88,6 +88,8 @@ export interface Order {
   bihrTotal?: number | null;
   /** Si Bihr puede entregar esa referencia directamente al cliente. */
   bihrDropshippingOk?: boolean | null;
+  /** Si el carrito ya tiene modo de entrega (sin él no se puede confirmar). */
+  bihrDeliveryModeOk?: boolean | null;
   bihrMessage?: string | null;
   shippingData: ShippingData;
   items: OrderItem[];

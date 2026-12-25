@@ -1294,6 +1294,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                       <p className="text-zinc-500">—</p>
                     )}
                   </div>
+                  {selectedOrder.bihrRequestId && !selectedOrder.bihrOrderId && selectedOrder.bihrDeliveryModeOk !== true && (
+                    <div className="col-span-2 md:col-span-4 bg-amber-950/30 border border-amber-900/40 rounded-xl p-3">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-amber-400 mb-1">No se puede confirmar todavía</p>
+                      <p className="text-amber-200">
+                        {selectedOrder.bihrCartStatus === 'borrado'
+                          ? 'El carrito ya no existe en Bihr: vuelve a enviarlo.'
+                          : 'El carrito no tiene modo de entrega: Bihr no ha calculado el envío. Confirmarlo sería comprar sin envío.'}
+                      </p>
+                    </div>
+                  )}
                   {selectedOrder.bihrMessage && (
                     <div className="col-span-2 md:col-span-4 bg-red-950/30 border border-red-900/40 rounded-xl p-3">
                       <p className="text-[10px] font-black uppercase tracking-widest text-red-400 mb-1">Aviso de Bihr</p>
@@ -1303,11 +1313,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 </div>
               )}
 
-              <div className="mt-4 flex gap-3 border-t border-tech-border/60 pt-4">
+              <div className="mt-4 flex flex-wrap gap-3 border-t border-tech-border/60 pt-4">
                 {/* El botón sale siempre que no haya carrito en Bihr: hay pedidos
                     que quedaron «pendientes» por un intento antiguo en la v2.1. */}
                 {(selectedOrder.dropshippingStatus === 'not_sent' ||
-                  (selectedOrder.dropshippingStatus === 'pending_bihr' && !selectedOrder.bihrRequestId)) && (
+                  (selectedOrder.dropshippingStatus === 'pending_bihr' && !selectedOrder.bihrRequestId) ||
+                  selectedOrder.bihrCartStatus === 'borrado') && (
                   <button
                     onClick={async () => {
                       try {
@@ -1373,7 +1384,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 )}
 
                 {/* Carrito en Bihr: coste de envío y total, y el botón de confirmar (eso ya es la compra). */}
-                {selectedOrder.bihrRequestId && !selectedOrder.bihrOrderId && (
+                {selectedOrder.bihrRequestId && !selectedOrder.bihrOrderId && selectedOrder.bihrDeliveryModeOk === true && (
                   <button
                     onClick={async () => {
                       if (!window.confirm('¿Confirmar el pedido en Bihr? Bihr cobra y envía: esta acción ya es una compra.')) return;
