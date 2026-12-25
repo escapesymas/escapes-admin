@@ -1343,6 +1343,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   </button>
                 )}
 
+                {/* Verificar el carrito en Bihr: si existe, lo que cuesta el envío y qué le falta. */}
+                {(selectedOrder.bihrRequestId || selectedOrder.bihrCartId) && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        const res = await fetch(`/api/admin?action=check-bihr-cart&orderId=${selectedOrder.id}`);
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Error de conexión');
+                        showToast(data.resumen || (data.existe ? 'Carrito verificado' : 'El carrito no existe en Bihr'), data.existe ? 'success' : 'error');
+                        setSelectedOrder({
+                          ...selectedOrder,
+                          bihrCartId: data.cartId,
+                          bihrCartStatus: data.existe ? (data.status || data.estado) : 'borrado',
+                          bihrDeliveryCost: data.deliveryCost,
+                          bihrTotal: data.total,
+                          bihrMessage: data.mensaje
+                        });
+                        fetchOrders();
+                      } catch (err) {
+                        showToast((err as Error).message, 'error');
+                      }
+                    }}
+                    className="bg-[#1a1b1e] hover:bg-tech-border border border-tech-border text-zinc-300 px-4 py-2 rounded-xl text-[10px] font-black uppercase italic tracking-wider transition-all flex items-center gap-2"
+                  >
+                    <Icons.Search className="w-3.5 h-3.5" />
+                    <span>Verificar carrito en Bihr</span>
+                  </button>
+                )}
+
                 {/* Carrito en Bihr: coste de envío y total, y el botón de confirmar (eso ya es la compra). */}
                 {selectedOrder.bihrRequestId && !selectedOrder.bihrOrderId && (
                   <button
