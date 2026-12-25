@@ -1229,8 +1229,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Ticket ID de Bihr</p>
-                  <p className="font-mono text-tech-text text-sm font-bold">{selectedOrder.bihrTicketId || '—'}</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">
+                    {selectedOrder.bihrRequestId ? 'Petición Bihr (v3)' : 'Ticket ID de Bihr'}
+                  </p>
+                  <p className="font-mono text-tech-text text-sm font-bold">
+                    {selectedOrder.bihrRequestId || selectedOrder.bihrTicketId || '—'}
+                  </p>
                 </div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Código de Seguimiento (Tracking)</p>
@@ -1259,7 +1263,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 <div className="mt-4 border-t border-tech-border/60 pt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Carrito Bihr</p>
-                    <p className="font-mono text-tech-text">{selectedOrder.bihrCartId || selectedOrder.bihrRequestId || '—'}</p>
+                    <p className="font-mono text-tech-text">{selectedOrder.bihrCartId || '—'}</p>
+                    {selectedOrder.bihrCartStatus && (
+                      <p className="text-[10px] text-zinc-500 uppercase">{selectedOrder.bihrCartStatus}</p>
+                    )}
                   </div>
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Envío Bihr</p>
@@ -1288,9 +1295,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                     )}
                   </div>
                   {selectedOrder.bihrMessage && (
-                    <div className="col-span-2 md:col-span-4">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Aviso de Bihr</p>
-                      <p className="text-red-300 break-words">{selectedOrder.bihrMessage}</p>
+                    <div className="col-span-2 md:col-span-4 bg-red-950/30 border border-red-900/40 rounded-xl p-3">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-red-400 mb-1">Aviso de Bihr</p>
+                      <p className="text-red-200 break-words">{selectedOrder.bihrMessage}</p>
                     </div>
                   )}
                 </div>
