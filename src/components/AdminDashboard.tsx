@@ -1215,8 +1215,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   {selectedOrder.dropshippingStatus === 'shipped' && (
                     <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-955/40 text-emerald-400 border border-emerald-800/40">Enviado</span>
                   )}
+                  {selectedOrder.dropshippingStatus === 'ordered' && (
+                    <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-sky-950/40 text-sky-300 border border-sky-800/40">Pedido en Bihr</span>
+                  )}
                   {selectedOrder.dropshippingStatus === 'cancelled' && (
                     <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-red-955/40 text-red-400 border border-red-800/40">Cancelado</span>
+                  )}
+                  {selectedOrder.dropshippingStatus === 'error' && (
+                    <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-red-955/40 text-red-300 border border-red-800/40">Error en Bihr</span>
                   )}
                 </div>
               </div>

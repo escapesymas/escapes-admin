@@ -39,7 +39,7 @@ export interface OrderNote {
 export type OrderStatus =
   | 'pending' | 'processing' | 'completed' | 'cancelled'
   | 'paid' | 'refunded' | 'partially_refunded' | 'pending_payment' | 'payment_failed' | 'payment_amount_mismatch' | 'shipped' | 'delivered';
-export type DropshippingStatus = 'not_sent' | 'pending_bihr' | 'shipped' | 'cancelled';
+export type DropshippingStatus = 'not_sent' | 'pending_bihr' | 'ordered' | 'shipped' | 'cancelled' | 'error';
 
 export interface RefundRequest {
   id: number;
