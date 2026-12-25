@@ -1254,6 +1254,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 </div>
               </div>
 
+              {/* Estado del carrito en Bihr (API v3): lo que nos cobra y si admite entrega directa. */}
+              {(selectedOrder.bihrRequestId || selectedOrder.bihrOrderId) && (
+                <div className="mt-4 border-t border-tech-border/60 pt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Carrito Bihr</p>
+                    <p className="font-mono text-tech-text">{selectedOrder.bihrCartId || selectedOrder.bihrRequestId || '—'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Envío Bihr</p>
+                    <p className="font-mono text-tech-text">
+                      {typeof selectedOrder.bihrDeliveryCost === 'number'
+                        ? `${(selectedOrder.bihrDeliveryCost / 100).toFixed(2).replace('.', ',')} €`
+                        : '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Total Bihr</p>
+                    <p className="font-mono text-tech-text">
+                      {typeof selectedOrder.bihrTotal === 'number'
+                        ? `${(selectedOrder.bihrTotal / 100).toFixed(2).replace('.', ',')} €`
+                        : '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Entrega directa</p>
+                    {selectedOrder.bihrDropshippingOk === true ? (
+                      <p className="font-bold text-emerald-400">Sí · Bihr envía al cliente</p>
+                    ) : selectedOrder.bihrDropshippingOk === false ? (
+                      <p className="font-bold text-amber-400">No · hay que enviarlo nosotros</p>
+                    ) : (
+                      <p className="text-zinc-500">—</p>
+                    )}
+                  </div>
+                  {selectedOrder.bihrMessage && (
+                    <div className="col-span-2 md:col-span-4">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Aviso de Bihr</p>
+                      <p className="text-red-300 break-words">{selectedOrder.bihrMessage}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="mt-4 flex gap-3 border-t border-tech-border/60 pt-4">
                 {selectedOrder.dropshippingStatus === 'not_sent' && (
                   <button
@@ -1267,11 +1309,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Error desconocido');
 
-                        showToast(`Pedido enviado a Bihr. Ticket: ${data.ticketId}`);
+                        showToast(
+                          data.dropshippingAllowed
+                            ? `Carrito creado en Bihr. Revisa el coste de envío y confirma el pedido.`
+                            : `Carrito creado en Bihr, pero esta referencia NO admite entrega directa al cliente.`
+                        );
                         setSelectedOrder({
                           ...selectedOrder,
                           dropshippingStatus: 'pending_bihr',
-                          bihrTicketId: data.ticketId
+                          bihrRequestId: data.requestId,
+                          bihrCartId: data.cartId,
+                          bihrDropshippingOk: data.dropshippingAllowed
                         });
                         fetchOrders();
                       } catch (err) {
@@ -1285,7 +1333,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   </button>
                 )}
 
-                {selectedOrder.bihrTicketId && (
+                {/* Carrito en Bihr: coste de envío y total, y el botón de confirmar (eso ya es la compra). */}
+                {selectedOrder.bihrRequestId && !selectedOrder.bihrOrderId && (
+                  <button
+                    onClick={async () => {
+                      if (!window.confirm('¿Confirmar el pedido en Bihr? Bihr cobra y envía: esta acción ya es una compra.')) return;
+                      try {
+                        const res = await fetch('/api/admin?action=confirm-bihr-order', {
+                          method: 'POST',
+                          headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ orderId: selectedOrder.id })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Error desconocido');
+                        showToast(`Pedido confirmado en Bihr: ${data.orderId || data.status}`);
+                        fetchOrders();
+                      } catch (err) {
+                        showToast((err as Error).message, 'error');
+                      }
+                    }}
+                    className="bg-emerald-900/60 hover:bg-emerald-800 border border-emerald-700 text-emerald-300 px-4 py-2 rounded-xl text-[10px] font-black uppercase italic tracking-wider transition-all flex items-center gap-2"
+                  >
+                    <Icons.CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Confirmar pedido en Bihr (cobra)</span>
+                  </button>
+                )}
+
+                {(selectedOrder.bihrTicketId || selectedOrder.bihrRequestId) && (
                   <button
                     onClick={async () => {
                       try {
@@ -1293,7 +1367,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Error de conexión');
 
-                        showToast(`Estado Bihr: ${data.dropshippingStatus.toUpperCase()}${data.trackingNumber ? ` | Tracking: ${data.trackingNumber}` : ''}`);
+                        const envioBihr = typeof data.deliveryCost === 'number'
+                          ? ` | Envío Bihr: ${(data.deliveryCost / 100).toFixed(2).replace('.', ',')} €`
+                          : '';
+                        showToast(`Estado Bihr: ${data.dropshippingStatus.toUpperCase()}${envioBihr}${data.trackingNumber ? ` | Tracking: ${data.trackingNumber}` : ''}`);
 
                         setSelectedOrder({
                           ...selectedOrder,

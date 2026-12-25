@@ -78,6 +78,17 @@ export interface Order {
   trackingNumber?: string;
   trackingUrl?: string;
   bihrTicketId?: string;
+  /** Carrito creado en Bihr (API v3) y estado de la petición. */
+  bihrRequestId?: string | null;
+  bihrCartId?: string | null;
+  bihrCartStatus?: string | null;
+  bihrOrderId?: string | null;
+  /** Lo que Bihr cobra por el envío, en céntimos. */
+  bihrDeliveryCost?: number | null;
+  bihrTotal?: number | null;
+  /** Si Bihr puede entregar esa referencia directamente al cliente. */
+  bihrDropshippingOk?: boolean | null;
+  bihrMessage?: string | null;
   shippingData: ShippingData;
   items: OrderItem[];
   refundRequests?: RefundRequest[];
