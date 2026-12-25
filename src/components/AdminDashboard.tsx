@@ -1297,7 +1297,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
               )}
 
               <div className="mt-4 flex gap-3 border-t border-tech-border/60 pt-4">
-                {selectedOrder.dropshippingStatus === 'not_sent' && (
+                {/* El botón sale siempre que no haya carrito en Bihr: hay pedidos
+                    que quedaron «pendientes» por un intento antiguo en la v2.1. */}
+                {(selectedOrder.dropshippingStatus === 'not_sent' ||
+                  (selectedOrder.dropshippingStatus === 'pending_bihr' && !selectedOrder.bihrRequestId)) && (
                   <button
                     onClick={async () => {
                       try {
