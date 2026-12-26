@@ -114,7 +114,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
 
   // Orders Extra States (Notes & Refunds)
   const [orderNotes, setOrderNotes] = useState<OrderNote[]>([]);
-  const [newNote, setNewNote] = useState('');
+  /** Margen del pedido y disponibilidad de dropshipping por línea (26/12/2026). */
+  const [orderMargin, setOrderMargin] = useState<any | null>(null);
+  const [marginLoading, setMarginLoading] = useState(false);  const [newNote, setNewNote] = useState('');
   const [isCustomerNote, setIsCustomerNote] = useState(false);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
@@ -392,8 +394,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       fetch(`/api/admin?action=get-order-notes&orderId=${selectedOrder.id}`, { headers: authHeaders() })
         .then(res => res.json())
         .then(data => { if(Array.isArray(data)) setOrderNotes(data); });
+
+      setMarginLoading(true);
+      setOrderMargin(null);
+      fetch(`/api/admin?action=order-margin&orderId=${selectedOrder.id}`, { headers: authHeaders() })
+        .then(res => res.json())
+        .then(data => { setOrderMargin(data && data.success ? data : null); })
+        .catch(() => setOrderMargin(null))
+        .finally(() => setMarginLoading(false));
     } else {
       setOrderNotes([]);
+      setOrderMargin(null);
       setNewNote('');
       setRefundAmount('');
       setRefundReason('');
@@ -1440,6 +1451,80 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   </button>
                 )}
               </div>
+            </div>
+
+            {/* MARGEN DEL PEDIDO Y DISPONIBILIDAD DE DROPSHIPPING */}
+            <div className="bg-[#1a1b1e]/50 p-5 border border-tech-border rounded-xl mb-8">
+              <h4 className="text-[10px] font-black uppercase tracking-widest text-tech-muted mb-4">Margen del pedido y entrega directa</h4>
+              {marginLoading ? (
+                <p className="text-xs text-zinc-600 font-medium italic">Calculando…</p>
+              ) : !orderMargin ? (
+                <p className="text-xs text-zinc-600 font-medium italic">Sin datos de margen.</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs mb-4">
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Ingresos sin IVA</p>
+                      <p className="font-mono text-tech-text font-bold">{formatPrice(orderMargin.baseImponible)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Coste productos</p>
+                      <p className="font-mono text-tech-text">−{formatPrice(orderMargin.costeProductos)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Comisión Stripe</p>
+                      <p className="font-mono text-tech-text">−{formatPrice(orderMargin.comisionStripe)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Envío (Bihr)</p>
+                      <p className="font-mono text-tech-text">
+                        {orderMargin.costeEnvio != null ? `−${formatPrice(orderMargin.costeEnvio)}` : 'sin dato'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-zinc-600 mb-1">Margen</p>
+                      <p className={`font-mono font-black ${orderMargin.margen >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {formatPrice(orderMargin.margen)}
+                        {orderMargin.margenPct != null && <span className="text-[10px] font-normal"> ({orderMargin.margenPct} %)</span>}
+                      </p>
+                    </div>
+                  </div>
+                  {orderMargin.costeEnvio == null && (
+                    <p className="text-[10px] text-zinc-500 mb-4">
+                      El margen no descuenta el coste real del envío: solo aparece cuando Bihr lo calcula en el carrito.
+                    </p>
+                  )}
+                  <div className="space-y-2">
+                    {orderMargin.lineas.map((l: any) => (
+                      <div key={l.productId} className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-background/40 border border-tech-border/60 rounded-lg text-xs">
+                        <div className="min-w-0">
+                          <p className="font-bold text-zinc-300 truncate">{l.nombre}</p>
+                          <p className="text-[10px] text-zinc-500 font-mono">
+                            ref. {l.partNumber || l.sku || '—'} · {l.cantidad} ud. · coste {formatPrice(l.costeUnitario)}/ud.
+                            {l.planta ? ` · ${l.planta}` : ''}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          {l.entregaDirecta === true ? (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-950/40 text-emerald-400 border border-emerald-800/40">
+                              Bihr entrega al cliente
+                            </span>
+                          ) : l.entregaDirecta === false ? (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-red-950/40 text-red-300 border border-red-800/40">
+                              Sin entrega directa
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-tech-border text-zinc-400">
+                              Sin comprobar
+                            </span>
+                          )}
+                          <p className="text-[10px] text-zinc-500 mt-1">stock {l.stock}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* NOTAS DEL PEDIDO */}
