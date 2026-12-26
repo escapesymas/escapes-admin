@@ -6,9 +6,11 @@ import { formatPrice } from '../../utils/format';
 import { bulkChangeConfirm, type ChangeConfirm } from '../../utils/orderGuard';
 import type { Order } from '../../types/admin';
 import { direccionEntrega } from '../../utils/shipping';
+import OrdersKanban from '../orders/OrdersKanban';
 
 interface OrdersTabProps {
   orders: Order[];
+  adminToken: string;
   orderSearch: string;
   orderFilter: string;
   orderDeletingId: number | null;
@@ -16,6 +18,8 @@ interface OrdersTabProps {
   setOrderFilter: (v: string) => void;
   setOrderDeletingId: (id: number | null) => void;
   setSelectedOrder: (order: Order | null) => void;
+  /** Abre un pedido por su número (lo usa el tablero, que solo tiene la tarjeta). */
+  onOpenOrderById: (id: number) => void;
   handleDeleteOrder: (id: number) => Promise<void>;
   handleBulkUpdate: (ids: number[], status: string) => Promise<void>;
 }
@@ -28,6 +32,7 @@ interface OrdersTabProps {
  */
 const OrdersTab: React.FC<OrdersTabProps> = ({
   orders,
+  adminToken,
   orderSearch,
   orderFilter,
   orderDeletingId,
@@ -35,11 +40,20 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
   setOrderFilter,
   setOrderDeletingId,
   setSelectedOrder,
+  onOpenOrderById,
   handleDeleteOrder,
   handleBulkUpdate,
 }) => {
   const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
   const [bulkAction, setBulkAction] = React.useState<string>('');
+  // Vista de la pestaña: lista de siempre o tablero por estados (se recuerda entre sesiones).
+  const [vista, setVista] = React.useState<'lista' | 'tablero'>(() => {
+    try { return localStorage.getItem('escapes:orders-vista') === 'tablero' ? 'tablero' : 'lista'; } catch { return 'lista'; }
+  });
+  const cambiarVista = (v: 'lista' | 'tablero') => {
+    setVista(v);
+    try { localStorage.setItem('escapes:orders-vista', v); } catch { /* sin almacenamiento */ }
+  };
   // Confirmación antes de aplicar un cambio de estado a varios pedidos (un clic erróneo no debe cambiarlos de golpe).
   const [bulkConfirm, setBulkConfirm] = React.useState<ChangeConfirm | null>(null);
 
@@ -117,9 +131,9 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
           />
         </div>
         
-        {/* Status Chips */}
+        {/* Status Chips (solo en la lista: el tablero ya agrupa por estado) */}
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-          {[
+          {vista === 'lista' && [
             { id: 'all', label: 'Todos' },
             { id: 'pending', label: 'Pendiente' },
             { id: 'paid', label: 'Pagado' },
@@ -140,6 +154,26 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
             </button>
           ))}
           
+          {/* Selector de vista: lista de siempre o tablero por estados */}
+          <div className="flex items-center rounded-lg border border-tech-border overflow-hidden ml-auto md:ml-0">
+            <button
+              onClick={() => cambiarVista('lista')}
+              className={`px-3 py-1.5 text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                vista === 'lista' ? 'bg-tech-yellow/15 text-tech-yellow' : 'bg-tech-card text-tech-muted hover:text-zinc-300'
+              }`}
+            >
+              Lista
+            </button>
+            <button
+              onClick={() => cambiarVista('tablero')}
+              className={`px-3 py-1.5 text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                vista === 'tablero' ? 'bg-tech-yellow/15 text-tech-yellow' : 'bg-tech-card text-tech-muted hover:text-zinc-300'
+              }`}
+            >
+              Tablero
+            </button>
+          </div>
+
           {/* CSV Export Button */}
           <button
             onClick={handleExportCSV}
@@ -152,7 +186,7 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
       </div>
 
       {/* Bulk Actions */}
-      {selectedIds.length > 0 && (
+      {vista === 'lista' && selectedIds.length > 0 && (
         <div className="bg-tech-card border border-tech-yellow/50 rounded-xl p-4 flex items-center justify-between shadow-lg animate-fade-in">
           <div className="flex items-center gap-3">
             <span className="bg-tech-yellow text-tech-text px-2.5 py-1 rounded-lg text-xs font-black">{selectedIds.length}</span>
@@ -202,6 +236,7 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
       )}
 
       {/* Orders Table Card */}
+      {vista === 'lista' ? (
       <div className="bg-tech-card border border-tech-border rounded-2xl p-6 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -349,6 +384,9 @@ const OrdersTab: React.FC<OrdersTabProps> = ({
           </table>
         </div>
       </div>
+      ) : (
+        <OrdersKanban adminToken={adminToken} search={orderSearch} onOpenOrder={onOpenOrderById} />
+      )}
 
       <ConfirmModal
         open={!!bulkConfirm}

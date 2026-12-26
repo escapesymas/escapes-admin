@@ -121,6 +121,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
   /** Mensajes predefinidos para las notas (con {{nombre}} y {{pedido}}). */
   const [noteTemplates, setNoteTemplates] = useState<Array<{ id: number; title: string; body: string }>>([]);
   const [savingTemplate, setSavingTemplate] = useState(false);
+  /** Borrador de aviso al cliente cuando se cambian los productos de un pedido ya pagado (o null). */
+  const [avisoCambio, setAvisoCambio] = useState<string | null>(null);
+
+  // Ese aviso es de un pedido concreto: se borra al abrir otro.
+  useEffect(() => { setAvisoCambio(null); }, [selectedOrder?.id]);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
   const [showRefundConfirm, setShowRefundConfirm] = useState(false);
@@ -385,6 +390,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
         setOrders(Array.isArray(d) ? d : (d.orders || []));
       }
     } catch { /* se reintenta al siguiente */ }
+  };
+
+  /** Abre el detalle de un pedido por su número: el tablero solo trae la tarjeta, no el pedido entero. */
+  const abrirPedidoPorId = async (id: number) => {
+    try {
+      const res = await fetch(`/api/admin?action=orders-list&orderId=${id}`, { headers: authHeaders() });
+      if (!res.ok) return;
+      const d = await res.json();
+      const pedido = (Array.isArray(d) ? d : (d.orders || []))[0];
+      if (pedido) setSelectedOrder(pedido);
+    } catch { /* si falla, no se abre nada */ }
   };
 
   /** La lista de clientes: solo cuando su pestaña está abierta. */
@@ -809,6 +825,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
         {activeTab === 'orders' && (
           <OrdersTab
             orders={orders}
+            adminToken={adminToken}
             orderSearch={orderSearch}
             orderFilter={orderFilter}
             orderDeletingId={orderDeletingId}
@@ -816,6 +833,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
             setOrderFilter={setOrderFilter}
             setOrderDeletingId={setOrderDeletingId}
             setSelectedOrder={setSelectedOrder}
+            onOpenOrderById={abrirPedidoPorId}
             handleDeleteOrder={handleDeleteOrder}
             handleBulkUpdate={handleBulkUpdate}
           />
@@ -1069,6 +1087,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                             });
                             setIsEditingOrderItems(false);
                             fetchOrders();
+                            // Si el pedido ya estaba pagado, el cliente no se entera del cambio: se prepara
+                            // un aviso para que el administrador lo revise y lo envíe (no se envía solo).
+                            if (selectedOrder.paidAt) {
+                              const anterior = Number(selectedOrder.total) || 0;
+                              const nuevo = Number(data.total) || 0;
+                              const importe = anterior === nuevo
+                                ? `El importe total sigue siendo el mismo que pagaste (${formatPrice(nuevo)}).`
+                                : `El importe total pasa a ser ${formatPrice(nuevo)} (antes ${formatPrice(anterior)}).`;
+                              setAvisoCambio(`Te escribimos por un cambio en los productos de tu pedido. ${importe}`);
+                            }
                           } else {
                             showToast(data.error || 'Error al actualizar los productos del pedido', 'error');
                           }
@@ -1619,6 +1647,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   ))
                 )}
               </div>
+              {avisoCambio && (
+                <div className="bg-amber-950/20 border border-amber-900/40 rounded-xl p-3 mb-3 flex flex-col gap-2">
+                  <span className="text-[11px] font-bold text-amber-300">
+                    Has cambiado los productos de un pedido que ya estaba pagado, y el cliente no se ha enterado. ¿Le avisamos?
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setNewNote(avisoCambio); setIsCustomerNote(true); setAvisoCambio(null); }}
+                      className="bg-amber-900/40 hover:bg-amber-900/60 border border-amber-700/50 text-amber-200 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                    >
+                      Preparar el aviso
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAvisoCambio(null)}
+                      className="bg-[#1a1b1e] hover:bg-tech-border border border-tech-border text-zinc-400 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      Ahora no
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-col gap-3">
                 {/* Mensajes predefinidos: al elegirlos se rellena el recuadro con el nombre del cliente. */}
                 {noteTemplates.length > 0 && (
