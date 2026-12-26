@@ -118,6 +118,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
   const [orderMargin, setOrderMargin] = useState<any | null>(null);
   const [marginLoading, setMarginLoading] = useState(false);  const [newNote, setNewNote] = useState('');
   const [isCustomerNote, setIsCustomerNote] = useState(false);
+  /** Mensajes predefinidos para las notas (con {{nombre}} y {{pedido}}). */
+  const [noteTemplates, setNoteTemplates] = useState<Array<{ id: number; title: string; body: string }>>([]);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
   const [showRefundConfirm, setShowRefundConfirm] = useState(false);
@@ -227,6 +230,71 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
   }, [adminToken]);
 
   const authHeaders = () => ({ 'Authorization': `Bearer ${adminToken}` });
+
+  // Mensajes predefinidos de las notas: se cargan una vez al entrar al panel.
+  useEffect(() => {
+    if (!adminToken) return;
+    fetch('/api/admin?action=order-note-templates', { headers: authHeaders() })
+      .then((r) => r.json())
+      .then((d) => { if (Array.isArray(d)) setNoteTemplates(d); })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminToken]);
+
+  /** Inserta un mensaje predefinido con el nombre del cliente y su número de pedido. */
+  const insertarPlantilla = (body: string) => {
+    const nombre = (selectedOrder?.shippingData?.firstName || '').trim();
+    // Mismo formato que usa el correo: mes + año + día + id de 6 cifras (p. ej. 12202625000153).
+    const fecha = selectedOrder?.createdAt ? new Date(selectedOrder.createdAt) : new Date();
+    const dd = String(fecha.getDate()).padStart(2, '0');
+    const mm = String(fecha.getMonth() + 1).padStart(2, '0');
+    const yyyy = String(fecha.getFullYear());
+    const pedido = `${mm}${yyyy}${dd}${String(selectedOrder?.id ?? '').padStart(6, '0')}`;
+    const texto = body
+      .replace(/\{\{\s*nombre\s*\}\}/gi, nombre)
+      .replace(/\{\{\s*pedido\s*\}\}/gi, pedido);
+    setNewNote(texto);
+    setIsCustomerNote(true);
+  };
+
+  /** Guarda el texto del recuadro como mensaje predefinido nuevo. */
+  const guardarPlantilla = async () => {
+    const body = newNote.trim();
+    if (!body || savingTemplate) return;
+    const title = window.prompt('Nombre para este mensaje predefinido:', 'Aviso al cliente');
+    if (!title || !title.trim()) return;
+    setSavingTemplate(true);
+    try {
+      const res = await fetch('/api/admin?action=order-note-templates', {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title.trim(), body }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.error || 'No se pudo guardar', 'error'); return; }
+      const lista = await fetch('/api/admin?action=order-note-templates', { headers: authHeaders() }).then((r) => r.json());
+      if (Array.isArray(lista)) setNoteTemplates(lista);
+      showToast('Mensaje predefinido guardado.');
+    } catch {
+      showToast('Error de red', 'error');
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const borrarPlantilla = async (id: number, title: string) => {
+    if (!window.confirm(`¿Borrar el mensaje predefinido «${title}»?`)) return;
+    try {
+      const res = await fetch('/api/admin?action=order-note-templates', {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, borrar: true }),
+      });
+      if (res.ok) setNoteTemplates((l) => l.filter((t) => t.id !== id));
+    } catch {
+      showToast('Error de red', 'error');
+    }
+  };
 
   // Detalle ampliado del pedido abierto (estado REAL del pago en Stripe, línea de tiempo…) y confirmación de cambios de estado.
   const { insight: orderInsight, loading: insightLoading, error: insightError, reload: reloadInsight } = useOrderInsight(selectedOrder?.id ?? null, adminToken);
@@ -1552,12 +1620,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 )}
               </div>
               <div className="flex flex-col gap-3">
+                {/* Mensajes predefinidos: al elegirlos se rellena el recuadro con el nombre del cliente. */}
+                {noteTemplates.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Mensajes:</span>
+                    {noteTemplates.map((t) => (
+                      <span key={t.id} className="inline-flex items-center">
+                        <button
+                          type="button"
+                          onClick={() => insertarPlantilla(t.body)}
+                          title={t.body}
+                          className="bg-[#1a1b1e] hover:bg-tech-border border border-tech-border text-zinc-300 px-2.5 py-1.5 rounded-l-lg text-[10px] font-bold transition-colors cursor-pointer"
+                        >
+                          {t.title}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => borrarPlantilla(t.id, t.title)}
+                          title="Borrar este mensaje predefinido"
+                          className="bg-[#1a1b1e] hover:bg-red-950/60 border border-l-0 border-tech-border text-zinc-500 hover:text-red-300 px-1.5 py-1.5 rounded-r-lg text-[10px] transition-colors cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <textarea
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
-                  placeholder="Escribe una nota interna o un mensaje para el cliente..."
+                  placeholder="Escribe una nota interna o un mensaje para el cliente... (puedes usar {{nombre}} y {{pedido}})"
                   className="w-full bg-tech-card border border-tech-border rounded-xl p-3 text-xs text-tech-text placeholder-zinc-600 focus:outline-none focus:border-tech-yellow min-h-[80px]"
                 />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={guardarPlantilla}
+                    disabled={!newNote.trim() || savingTemplate}
+                    className="text-[10px] font-bold text-zinc-500 hover:text-tech-yellow disabled:opacity-40 cursor-pointer"
+                  >
+                    Guardar este texto como mensaje predefinido
+                  </button>
+                </div>
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-zinc-300">
                     <input
