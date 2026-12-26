@@ -1370,7 +1370,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   <button
                     onClick={async () => {
                       try {
-                        const res = await fetch(`/api/admin?action=check-bihr-cart&orderId=${selectedOrder.id}`);
+                        const res = await fetch(`/api/admin?action=check-bihr-cart&orderId=${selectedOrder.id}`, { headers: authHeaders() });
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Error de conexión');
                         showToast(data.resumen || (data.existe ? 'Carrito verificado' : 'El carrito no existe en Bihr'), data.existe ? 'success' : 'error');
@@ -1424,7 +1424,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   <button
                     onClick={async () => {
                       try {
-                        const res = await fetch(`/api/admin?action=query-dropshipping-status&orderId=${selectedOrder.id}`);
+                        const res = await fetch(`/api/admin?action=query-dropshipping-status&orderId=${selectedOrder.id}`, { headers: authHeaders() });
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Error de conexión');
 
