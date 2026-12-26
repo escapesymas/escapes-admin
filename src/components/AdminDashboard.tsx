@@ -1328,8 +1328,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 {/* El botón sale siempre que no haya carrito en Bihr: hay pedidos
                     que quedaron «pendientes» por un intento antiguo en la v2.1. */}
                 {(selectedOrder.dropshippingStatus === 'not_sent' ||
-                  (selectedOrder.dropshippingStatus === 'pending_bihr' && !selectedOrder.bihrRequestId) ||
-                  selectedOrder.bihrCartStatus === 'borrado') && (
+                  !selectedOrder.bihrCartId ||
+                  selectedOrder.bihrCartStatus === 'borrado' ||
+                  /cancel|error|fail/i.test(selectedOrder.bihrCartStatus || '')) && (
                   <button
                     onClick={async () => {
                       try {
