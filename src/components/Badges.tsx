@@ -40,14 +40,18 @@ export const DropshippingStatusBadge = ({ status, trackingNumber, trackingUrl }:
   const map: Record<string, string> = {
     not_sent: 'bg-zinc-955 text-zinc-550 border-tech-border',
     pending_bihr: 'bg-amber-955/20 text-amber-500 border-amber-900/30 animate-pulse',
+    ordered: 'bg-blue-955/20 text-blue-400 border-blue-900/30',
     shipped: 'bg-emerald-955/20 text-emerald-500 border-emerald-900/30',
     cancelled: 'bg-red-955/20 text-red-500 border-red-900/30',
+    error: 'bg-red-955/20 text-red-500 border-red-900/30',
   };
   const labels: Record<string, string> = {
     not_sent: 'No Enviado',
     pending_bihr: 'Pendiente',
+    ordered: 'Pedido a Bihr',
     shipped: 'Enviado',
     cancelled: 'Cancelado',
+    error: 'Error en Bihr',
   };
 
   return (
