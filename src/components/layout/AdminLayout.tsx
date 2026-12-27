@@ -101,6 +101,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
   // Menú agrupado como el de conta26: un acceso suelto arriba y grupos plegables por temas.
   const dashboardItem: NavItem = { id: 'stats', label: 'Vista general', icon: Icons.LayoutDashboard };
+  const tasksItem: NavItem = { id: 'tasks', label: 'Tareas', icon: Icons.CalendarCheck };
   const navGroups: { id: string; label: string; items: NavItem[] }[] = [
     {
       id: 'ventas', label: 'Ventas', items: [
@@ -199,7 +200,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     if (isAdvisor) return <div className="space-y-0.5">{advisorItems.map(renderItem)}</div>;
     return (
       <>
-        <div className="space-y-0.5">{renderItem(dashboardItem)}</div>
+        <div className="space-y-0.5">{[dashboardItem, tasksItem].map(renderItem)}</div>
         {navGroups.map((group) => {
           const open = !collapsed.includes(group.id);
           const hasActive = group.items.some((i) => i.id === activeTab);
