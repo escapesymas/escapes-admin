@@ -9,6 +9,12 @@ interface Task {
   priority: 'alta' | 'media' | 'baja';
   status: 'pendiente' | 'en_curso' | 'hecha';
   dueDate: string | null;
+  /** Hora de Madrid a la que hay que hacer la tarea ('HH:MM'). */
+  dueTime: string | null;
+  /** Antelación del recordatorio en minutos; null = sin recordatorio. */
+  reminderMinutes: number | null;
+  reminderAt: string | null;
+  reminderSentAt: string | null;
   doneAt: string | null;
   createdAt: string | null;
 }
@@ -27,6 +33,9 @@ interface Borrador {
   priority: Task['priority'];
   status: EstadoTarea;
   dueDate: string;
+  dueTime: string;
+  /** Antelación elegida en el desplegable ('' = sin recordatorio). */
+  reminderMinutes: string;
 }
 
 /** Las columnas del tablero: el estado de la tarea. */
@@ -42,6 +51,17 @@ const PRIORIDAD: Record<Task['priority'], { etiqueta: string; clase: string }> =
   baja: { etiqueta: 'Baja', clase: 'bg-zinc-900 text-zinc-400 border-tech-border' },
 };
 
+/** Antelaciones que se pueden elegir para el recordatorio. */
+const RECORDATORIOS: Array<{ valor: string; etiqueta: string }> = [
+  { valor: '', etiqueta: 'Sin recordatorio' },
+  { valor: '0', etiqueta: 'A la hora' },
+  { valor: '15', etiqueta: '15 minutos antes' },
+  { valor: '30', etiqueta: '30 minutos antes' },
+  { valor: '60', etiqueta: '1 hora antes' },
+  { valor: '120', etiqueta: '2 horas antes' },
+  { valor: '1440', etiqueta: '1 día antes' },
+];
+
 const DIAS_SEMANA = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -54,14 +74,25 @@ const fechaBonita = (iso: string): string => {
   const [, m, d] = iso.split('-');
   return `${Number(d)} de ${MESES[Number(m) - 1]}`;
 };
-const tareaVacia = (dueDate = ''): Borrador => ({ title: '', detail: '', area: 'General', priority: 'media', status: 'pendiente', dueDate });
+const textoRecordatorio = (minutos: number | null): string => {
+  if (minutos === null || minutos === undefined) return 'Sin recordatorio';
+  if (minutos === 0) return 'A la hora';
+  if (minutos < 60) return `${minutos} min antes`;
+  if (minutos < 1440) return `${minutos / 60} h antes`;
+  return `${minutos / 1440} ${minutos === 1440 ? 'día' : 'días'} antes`;
+};
+const tareaVacia = (dueDate: string): Borrador => ({
+  title: '', detail: '', area: 'General', priority: 'media', status: 'pendiente',
+  dueDate: dueDate || hoyISO(), dueTime: '09:00', reminderMinutes: '30',
+});
 
 /**
  * TasksTab — Tareas pendientes del equipo (27/12/2026)
  *
  * Dos vistas de los mismos datos: un tablero por estado (las tarjetas se pueden
  * arrastrar de columna, y en el móvil se cambia con el desplegable de la tarjeta)
- * y un calendario por la fecha en la que hay que hacer cada tarea.
+ * y un calendario por la fecha y la hora en que hay que hacer cada tarea.
+ * Cada tarea puede llevar un recordatorio que llega al móvil.
  */
 const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
   const [tareas, setTareas] = React.useState<Task[]>([]);
@@ -112,7 +143,7 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
   };
 
   const guardar = async () => {
-    if (!borrador || !borrador.title.trim() || guardando) return;
+    if (!borrador || !borrador.title.trim() || !borrador.dueDate || !borrador.dueTime || guardando) return;
     setGuardando(true);
     try {
       const esNueva = !borrador.id;
@@ -121,7 +152,9 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
         detail: borrador.detail,
         area: borrador.area,
         priority: borrador.priority,
-        due_date: borrador.dueDate || null,
+        due_date: borrador.dueDate,
+        due_time: borrador.dueTime,
+        reminder_minutes: borrador.reminderMinutes === '' ? null : Number(borrador.reminderMinutes),
         ...(esNueva ? {} : { id: borrador.id, status: borrador.status }),
       };
       const res = await fetch('/api/admin?action=tasks', {
@@ -153,17 +186,21 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
   };
 
   const abrirEdicion = (t: Task) => setBorrador({
-    id: t.id, title: t.title, detail: t.detail, area: t.area, priority: t.priority, status: t.status, dueDate: t.dueDate || '',
+    id: t.id, title: t.title, detail: t.detail, area: t.area, priority: t.priority, status: t.status,
+    dueDate: t.dueDate || hoyISO(), dueTime: t.dueTime || '09:00',
+    reminderMinutes: t.reminderMinutes === null || t.reminderMinutes === undefined ? '' : String(t.reminderMinutes),
   });
 
   const hoy = hoyISO();
+  const ahora = Date.now();
+  const momentoDe = (t: Task) => (t.dueDate ? new Date(`${t.dueDate}T${t.dueTime || '09:00'}:00`).getTime() : null);
+  const estaVencida = (t: Task) => t.status !== 'hecha' && (momentoDe(t) ?? Infinity) < ahora;
   const pendientes = tareas.filter((t) => t.status !== 'hecha').length;
-  const vencidas = tareas.filter((t) => t.status !== 'hecha' && t.dueDate && t.dueDate < hoy).length;
-  const sinFecha = tareas.filter((t) => t.status !== 'hecha' && !t.dueDate).length;
+  const vencidas = tareas.filter(estaVencida).length;
 
   /** Tarjeta de una tarea: se usa igual en el tablero y en el detalle de un día. */
   const tarjeta = (t: Task) => {
-    const vencida = Boolean(t.dueDate) && t.dueDate! < hoy && t.status !== 'hecha';
+    const vencida = estaVencida(t);
     const esHoy = t.dueDate === hoy && t.status !== 'hecha';
     return (
       <div
@@ -189,9 +226,17 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
           <span className="text-[10px] text-tech-muted truncate">{t.area}</span>
           {t.dueDate && (
             <span className={`text-[10px] font-bold shrink-0 ${vencida ? 'text-red-400' : esHoy ? 'text-amber-400' : 'text-tech-muted'}`}>
-              {vencida ? `Vencida · ${fechaBonita(t.dueDate)}` : esHoy ? 'Hoy' : fechaBonita(t.dueDate)}
+              {vencida ? 'Vencida · ' : ''}{fechaBonita(t.dueDate)}{t.dueTime ? ` · ${t.dueTime}` : ''}
             </span>
           )}
+        </div>
+        <div className="flex items-center gap-1.5 mt-1.5">
+          <Icons.Bell className={`w-3 h-3 shrink-0 ${t.reminderMinutes === null ? 'text-zinc-700' : t.reminderSentAt ? 'text-zinc-600' : 'text-tech-yellow'}`} />
+          <span className="text-[10px] text-tech-muted truncate">
+            {t.reminderMinutes === null
+              ? 'Sin recordatorio'
+              : `${textoRecordatorio(t.reminderMinutes)}${t.reminderSentAt ? ' · ya avisado' : ''}`}
+          </span>
         </div>
         <div className="flex items-center gap-2 mt-2">
           {/* En el móvil arrastrar no es cómodo: el desplegable hace lo mismo. */}
@@ -235,11 +280,6 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
           {vencidas > 0 && (
             <span className="px-2.5 py-1 rounded-lg bg-red-950/30 border border-red-900/40 text-red-400 font-bold">
               {vencidas} {vencidas === 1 ? 'vencida' : 'vencidas'}
-            </span>
-          )}
-          {sinFecha > 0 && (
-            <span className="px-2.5 py-1 rounded-lg bg-tech-card border border-tech-border text-tech-muted font-bold">
-              {sinFecha} sin fecha
             </span>
           )}
           {cargando && <span className="text-tech-muted">cargando…</span>}
@@ -316,7 +356,7 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
           })}
         </div>
       ) : (
-        /* CALENDARIO: las tareas en el día en que hay que hacerlas */
+        /* CALENDARIO: las tareas en el día y la hora en que hay que hacerlas */
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -375,7 +415,7 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
                           t.status === 'hecha' ? 'text-zinc-600 line-through' : 'bg-tech-yellow/10 text-zinc-300'
                         }`}
                       >
-                        {t.title}
+                        {t.dueTime ? `${t.dueTime} ` : ''}{t.title}
                       </div>
                     ))}
                     {delDia.length > 3 && <div className="text-[9px] text-tech-muted">+{delDia.length - 3} más</div>}
@@ -410,6 +450,7 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
 
       <p className="text-[11px] text-zinc-600">
         En el tablero se arrastra una tarjeta a otra columna para cambiar su estado; en el móvil, con el desplegable de la tarjeta.
+        Las horas son de Madrid y el recordatorio llega al móvil de los administradores.
       </p>
 
       {/* Formulario de alta y edición */}
@@ -439,15 +480,36 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
                   className="w-full bg-[#1a1b1e] border border-tech-border rounded-xl px-3 py-2 text-xs text-tech-text placeholder-zinc-600 focus:outline-none focus:border-tech-yellow"
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-tech-muted mb-1">Área</label>
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-tech-muted mb-1">Fecha</label>
                   <input
-                    value={borrador.area}
-                    onChange={(e) => setBorrador({ ...borrador, area: e.target.value })}
-                    placeholder="Bihr, pedidos, web…"
-                    className="w-full bg-[#1a1b1e] border border-tech-border rounded-xl px-3 py-2 text-xs text-tech-text placeholder-zinc-600 focus:outline-none focus:border-tech-yellow"
+                    type="date"
+                    value={borrador.dueDate}
+                    onChange={(e) => setBorrador({ ...borrador, dueDate: e.target.value })}
+                    className="w-full bg-[#1a1b1e] border border-tech-border rounded-xl px-3 py-2 text-xs text-tech-text focus:outline-none focus:border-tech-yellow"
                   />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-tech-muted mb-1">Hora (Madrid)</label>
+                  <input
+                    type="time"
+                    value={borrador.dueTime}
+                    onChange={(e) => setBorrador({ ...borrador, dueTime: e.target.value })}
+                    className="w-full bg-[#1a1b1e] border border-tech-border rounded-xl px-3 py-2 text-xs text-tech-text focus:outline-none focus:border-tech-yellow"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-tech-muted mb-1">Recordatorio</label>
+                  <select
+                    value={borrador.reminderMinutes}
+                    onChange={(e) => setBorrador({ ...borrador, reminderMinutes: e.target.value })}
+                    className="w-full bg-[#1a1b1e] border border-tech-border rounded-xl px-3 py-2 text-xs text-tech-text focus:outline-none focus:border-tech-yellow cursor-pointer"
+                  >
+                    {RECORDATORIOS.map((r) => <option key={r.valor} value={r.valor}>{r.etiqueta}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-widest text-tech-muted mb-1">Prioridad</label>
@@ -461,15 +523,15 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
                     <option value="baja">Baja</option>
                   </select>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-tech-muted mb-1">Fecha</label>
-                  <input
-                    type="date"
-                    value={borrador.dueDate}
-                    onChange={(e) => setBorrador({ ...borrador, dueDate: e.target.value })}
-                    className="w-full bg-[#1a1b1e] border border-tech-border rounded-xl px-3 py-2 text-xs text-tech-text focus:outline-none focus:border-tech-yellow"
-                  />
-                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-black uppercase tracking-widest text-tech-muted mb-1">Área</label>
+                <input
+                  value={borrador.area}
+                  onChange={(e) => setBorrador({ ...borrador, area: e.target.value })}
+                  placeholder="Bihr, pedidos, web…"
+                  className="w-full bg-[#1a1b1e] border border-tech-border rounded-xl px-3 py-2 text-xs text-tech-text placeholder-zinc-600 focus:outline-none focus:border-tech-yellow"
+                />
               </div>
               {borrador.id && (
                 <div>
@@ -502,7 +564,7 @@ const TasksTab: React.FC<TasksTabProps> = ({ adminToken }) => {
                 </button>
                 <button
                   onClick={guardar}
-                  disabled={!borrador.title.trim() || guardando}
+                  disabled={!borrador.title.trim() || !borrador.dueDate || !borrador.dueTime || guardando}
                   className="bg-tech-yellow hover:bg-orange-600 disabled:opacity-50 text-tech-text px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider cursor-pointer"
                 >
                   {guardando ? 'Guardando…' : 'Guardar'}
