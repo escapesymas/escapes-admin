@@ -98,6 +98,11 @@ const OrderCreationModal: React.FC<OrderCreationModalProps> = ({
     }
   };
 
+  // Aviso (no bloquea) si el código postal cae fuera de los destinos de la tienda:
+  // Canarias (35, 38), Ceuta y Melilla (51, 52) o Madeira y Azores (CP portugués que empieza por 9).
+  const cpSinEspacios = (customer.zip || '').replace(/\s/g, '');
+  const fueraDeDestinos = /^(35|38|51|52)\d{3}$/.test(cpSinEspacios) || /^9\d{3}-?\d{3}$/.test(cpSinEspacios);
+
   // Productos a añadir (búsqueda)
   const [productSearch, setProductSearch] = useState('');
   const [searchResults, setSearchResults] = useState<Product[]>([]);
@@ -306,9 +311,15 @@ const OrderCreationModal: React.FC<OrderCreationModalProps> = ({
               </div>
             </div>
             
+            {fueraDeDestinos && (
+              <div role="alert" className="bg-tech-yellow/10 border border-tech-yellow/40 text-tech-yellow rounded-xl p-3 text-xs font-medium">
+                Aviso: fuera de los destinos de la tienda (España peninsular, Baleares y Portugal continental). Puedes crear el pedido igualmente.
+              </div>
+            )}
+
             <div className="flex justify-end pt-4">
-              <button 
-                onClick={() => setStep(2)} 
+              <button
+                onClick={() => setStep(2)}
                 disabled={!customer.email || !customer.firstName}
                 className="bg-tech-yellow hover:bg-orange-600 disabled:opacity-50 text-tech-text px-6 py-2.5 rounded-xl text-xs font-black uppercase italic tracking-wider transition-all"
               >
