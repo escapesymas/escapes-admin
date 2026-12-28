@@ -94,6 +94,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
 
   // Modals / Form States
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  // «Enviar a Bihr» espera hasta ~1 min a que Bihr calcule el envío: el botón enseña que está trabajando.
+  const [enviandoBihr, setEnviandoBihr] = useState(false);
   useEffect(() => {
     if (pendingOrderId === null || !orders.length) return;
     const found = orders.find((o) => o.id === pendingOrderId);
@@ -1435,8 +1437,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   selectedOrder.bihrCartStatus === 'borrado' ||
                   /cancel|error|fail/i.test(selectedOrder.bihrCartStatus || '')) && (
                   <button
+                    disabled={enviandoBihr}
                     onClick={async () => {
+                      setEnviandoBihr(true);
                       try {
+                        // El servidor crea el carrito, espera a Bihr y lee el envío: una sola llamada.
                         const res = await fetch('/api/admin?action=send-dropshipping-order', {
                           method: 'POST',
                           headers: { ...authHeaders(), 'Content-Type': 'application/json' },
@@ -1445,27 +1450,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Error desconocido');
 
-                        showToast(
-                          data.dropshippingAllowed
-                            ? `Carrito creado en Bihr. Revisa el coste de envío y confirma el pedido.`
-                            : `Carrito creado en Bihr, pero esta referencia NO admite entrega directa al cliente.`
-                        );
+                        if (data.listo) {
+                          showToast(
+                            data.dropshippingAllowed === false
+                              ? `${data.resumen}. Ojo: esta referencia NO admite entrega directa al cliente.`
+                              : `${data.resumen}. Confirma el pedido para comprarlo.`
+                          );
+                        } else if (data.enCurso) {
+                          showToast('Bihr aún no ha terminado de preparar el carrito. Pulsa «Verificar carrito» en un minuto.', 'error');
+                        } else {
+                          showToast(`Bihr no ha dejado el carrito listo: ${data.resumen}`, 'error');
+                        }
                         setSelectedOrder({
                           ...selectedOrder,
-                          dropshippingStatus: 'pending_bihr',
+                          dropshippingStatus: data.dropshippingStatus || 'pending_bihr',
                           bihrRequestId: data.requestId,
                           bihrCartId: data.cartId,
-                          bihrDropshippingOk: data.dropshippingAllowed
+                          bihrCartStatus: data.cartStatus || data.status,
+                          bihrDropshippingOk: data.dropshippingAllowed,
+                          bihrDeliveryCost: data.deliveryCost,
+                          bihrTotal: data.total,
+                          bihrDeliveryModeOk: Boolean(data.listo),
+                          bihrMessage: data.message
                         });
                         fetchOrders();
                       } catch (err) {
                         showToast((err as Error).message, 'error');
+                      } finally {
+                        setEnviandoBihr(false);
                       }
                     }}
-                    className="bg-tech-yellow hover:bg-orange-600 text-tech-text px-4 py-2 rounded-xl text-[10px] font-black uppercase italic tracking-wider transition-all flex items-center gap-2"
+                    className="bg-tech-yellow hover:bg-orange-600 disabled:opacity-60 disabled:cursor-wait text-tech-text px-4 py-2 rounded-xl text-[10px] font-black uppercase italic tracking-wider transition-all flex items-center gap-2"
                   >
-                    <Icons.Navigation className="w-3.5 h-3.5" />
-                    <span>Enviar a Bihr (Dropshipping)</span>
+                    <Icons.Navigation className={`w-3.5 h-3.5 ${enviandoBihr ? 'animate-pulse' : ''}`} />
+                    <span>
+                      {enviandoBihr
+                        ? 'Preparando carrito en Bihr… (hasta 1 min)'
+                        : selectedOrder.bihrRequestId ? 'Reenviar a Bihr (carrito nuevo)' : 'Enviar a Bihr (Dropshipping)'}
+                    </span>
                   </button>
                 )}
 
