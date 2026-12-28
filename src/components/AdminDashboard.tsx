@@ -7,6 +7,7 @@ import UsersTab from './tabs/UsersTab';
 import ProductsTab from './tabs/ProductsTab';
 import OrdersTab from './tabs/OrdersTab';
 import TasksTab from './tabs/TasksTab';
+import BihrOrdersTab from './tabs/BihrOrdersTab';
 import ShippingTab from './tabs/ShippingTab';
 import CouponsTab from './tabs/CouponsTab';
 import MarginsTab from './tabs/MarginsTab';
@@ -40,7 +41,7 @@ const TAB_KEY = 'escapes-admin-tab';
 // nadie leía lo que se guardaba (ni la tienda ni el panel). El SEO real son las
 // páginas /escapes/marca/modelo, los sitemaps y el feed de Google.
 const KNOWN_TABS = ['stats', 'analytics', 'orders', 'products', 'users', 'carts', 'coupons', 'shipping', 'sync', 'margins',
-  'notifications', 'chat', 'accounting', 'settings', 'account-security', 'tasks'];
+  'notifications', 'chat', 'accounting', 'settings', 'account-security', 'tasks', 'bihr-orders'];
 const savedTab = (isAdvisor: boolean): string => {
   let tab: string | null = null;
   try { tab = localStorage.getItem(TAB_KEY); } catch { /* sin almacenamiento: Dashboard */ }
@@ -770,6 +771,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
               {activeTab === 'accounting' && 'Contabilidad y Facturación'}
               {activeTab === 'account-security' && 'Seguridad de tu cuenta'}
               {activeTab === 'tasks' && 'Tareas pendientes'}
+              {activeTab === 'bihr-orders' && 'Pedidos Bihr'}
             </h1>
             <p className="text-tech-muted text-xs mt-1 font-medium">
               {activeTab === 'stats' && 'Informe completo de la tienda: ventas, visitas, carritos y atención, por periodos, con informe de IA y PDF.'}
@@ -786,6 +788,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
               {activeTab === 'chat' && (isAdvisor ? 'Clientes que el asistente IA te ha pasado. Responde aquí.' : 'Clientes que el asistente IA te ha pasado. Responde aquí y ajusta tu horario de atención.')}
               {activeTab === 'accounting' && 'Analíticas financieras, libro de ventas, IVA repercutido y descarga de facturas PDF.'}
               {activeTab === 'account-security' && 'Verificación en dos pasos: Face ID / huella, Google Authenticator, códigos de recuperación y programas de escritorio recordados.'}
+              {activeTab === 'bihr-orders' && 'Lo que hay pedido a Bihr y cómo va, sincronizado con su API.'}
               {activeTab === 'tasks' && 'Lo que hay que hacer: un tablero por estado y un calendario por la fecha de cada tarea.'}
             </p>
           </div>
@@ -825,6 +828,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
         {/* TASKS TAB */}
         {activeTab === 'tasks' && (
           <TasksTab adminToken={adminToken} />
+        )}
+        {/* PEDIDOS BIHR */}
+        {activeTab === 'bihr-orders' && (
+          <BihrOrdersTab adminToken={adminToken} />
         )}
         {/* ANALYTICS TAB */}
         {activeTab === 'analytics' && (

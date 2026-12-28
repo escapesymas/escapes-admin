@@ -106,6 +106,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     {
       id: 'ventas', label: 'Ventas', items: [
         { id: 'orders', label: 'Pedidos', icon: Icons.ShoppingCart, badge: pendingOrdersCount, alert: true },
+        { id: 'bihr-orders', label: 'Pedidos Bihr', icon: Icons.PackageCheck },
         { id: 'carts', label: 'Carritos', icon: Icons.ShoppingBag, badge: activeCartsCount },
         { id: 'coupons', label: 'Cupones', icon: Icons.Ticket },
         { id: 'shipping', label: 'Envíos y tarifas', icon: Icons.Truck },
