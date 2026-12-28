@@ -1484,7 +1484,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                           bihrCartStatus: data.existe ? (data.status || data.estado) : 'borrado',
                           bihrDeliveryCost: data.deliveryCost,
                           bihrTotal: data.total,
-                          bihrMessage: data.mensaje
+                          bihrMessage: data.mensaje,
+                          // Sin esto el botón «Confirmar» no aparecía hasta reabrir el pedido.
+                          bihrDeliveryModeOk: Boolean(data.existe && data.modoEntregaOk),
+                          ...(data.dropshippingStatus ? { dropshippingStatus: data.dropshippingStatus } : {})
                         });
                         fetchOrders();
                       } catch (err) {
@@ -1502,7 +1505,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                 {selectedOrder.bihrRequestId && !selectedOrder.bihrOrderId && selectedOrder.bihrDeliveryModeOk === true && (
                   <button
                     onClick={async () => {
-                      if (!window.confirm('¿Confirmar el pedido en Bihr? Bihr cobra y envía: esta acción ya es una compra.')) return;
+                      const cancelada = /cancel|fail/i.test(selectedOrder.bihrCartStatus || '');
+                      if (!window.confirm(cancelada
+                        ? 'OJO: Bihr tiene esta petición como CANCELADA. Puede que el pedido no se cree, o que no cuadre con el carrito. ¿Confirmarlo igualmente? Bihr cobra y envía: esto ya es una compra.'
+                        : '¿Confirmar el pedido en Bihr? Bihr cobra y envía: esta acción ya es una compra.')) return;
                       try {
                         const res = await fetch('/api/admin?action=confirm-bihr-order', {
                           method: 'POST',
