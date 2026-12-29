@@ -1378,6 +1378,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   ) : (
                     <p className="text-tech-muted font-medium">No disponible</p>
                   )}
+                  {/* La API de Bihr no siempre publica la salida: el número se puede pegar de mybihr.com. */}
+                  <form
+                    key={selectedOrder.id}
+                    className="mt-2 flex flex-wrap gap-2"
+                    onSubmit={async (ev) => {
+                      ev.preventDefault();
+                      const formulario = ev.currentTarget;
+                      const tracking = String(new FormData(formulario).get('tracking') || '').trim();
+                      if (!tracking) return;
+                      try {
+                        const res = await fetch('/api/admin?action=set-tracking', {
+                          method: 'POST',
+                          headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ orderId: selectedOrder.id, tracking })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'No se pudo guardar el seguimiento');
+                        showToast('Seguimiento guardado: el pedido queda como enviado. Al cliente no se le ha escrito.');
+                        setSelectedOrder({
+                          ...selectedOrder,
+                          status: data.status,
+                          dropshippingStatus: data.dropshippingStatus,
+                          trackingNumber: data.trackingNumber,
+                          trackingUrl: data.trackingUrl
+                        });
+                        formulario.reset();
+                        fetchOrders();
+                      } catch (err) {
+                        showToast((err as Error).message, 'error');
+                      }
+                    }}
+                  >
+                    <input
+                      name="tracking"
+                      aria-label="Número o enlace de seguimiento"
+                      placeholder="Pega el número JJD… o el enlace"
+                      className="flex-1 min-w-[12rem] bg-[#111214] border border-tech-border rounded-lg px-3 py-2 text-xs font-mono text-tech-text"
+                    />
+                    <button type="submit" className="bg-[#1a1b1e] hover:bg-tech-border border border-tech-border text-zinc-300 px-3 py-2 rounded-lg text-[10px] font-black uppercase italic tracking-wider cursor-pointer">
+                      Guardar
+                    </button>
+                  </form>
                 </div>
               </div>
 

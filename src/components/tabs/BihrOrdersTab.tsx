@@ -19,6 +19,9 @@ interface PedidoBihr {
   direccion: Record<string, string> | null;
   raw: unknown;
   tracking: string | null;
+  trackingUrl: string | null;
+  envios: Array<{ seguimiento: string | null; url: string | null; transportista: string | null; fechaSalida: string | null }>;
+  numeroBihr: string[];
   sincronizado: string | null;
   cambioEstado: string | null;
   error: string | null;
@@ -47,6 +50,8 @@ const eur = (c: number | null | undefined) =>
   typeof c === 'number' ? `${(c / 100).toFixed(2).replace('.', ',')} €` : '—';
 const fecha = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+/** «0003127025» es el pedido 3127025 en los correos y facturas de Bihr. */
+const sinCeros = (codigo: string) => codigo.replace(/^0+/, '');
 const haceCuanto = (iso: string | null | undefined) => {
   if (!iso) return 'nunca';
   const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -156,7 +161,7 @@ const BihrOrdersTab: React.FC<Props> = ({ adminToken }) => {
                 <th className="py-2 pr-3">Creado</th>
                 <th className="py-2 pr-3">Envío</th>
                 <th className="py-2 pr-3">Total</th>
-                <th className="py-2 pr-3">Entregas</th>
+                <th className="py-2 pr-3">Seguimiento</th>
                 <th className="py-2 pr-3">Sincronizado</th>
               </tr>
             </thead>
@@ -164,7 +169,9 @@ const BihrOrdersTab: React.FC<Props> = ({ adminToken }) => {
               {pedidos.map((p) => (
                 <tr key={p.bihrOrderId} onClick={() => setAbierto(p)} className="border-b border-tech-border/30 hover:bg-white/5 cursor-pointer">
                   <td className="py-3 pr-3 font-black text-tech-text">#{p.orderId}<span className="block text-[10px] font-normal text-zinc-500 truncate max-w-[10rem]">{p.cliente}</span></td>
-                  <td className="py-3 pr-3 font-mono text-tech-text">{p.bihrOrderId}</td>
+                  <td className="py-3 pr-3 font-mono text-tech-text">
+                    {p.numeroBihr.map(sinCeros).join(', ') || p.bihrOrderId}
+                  </td>
                   <td className="py-3 pr-3">
                     <span className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${p.error ? 'border-red-900/60 text-red-400 bg-red-950/30' : p.estado ? 'border-emerald-900/60 text-emerald-300 bg-emerald-950/30' : 'border-tech-border text-zinc-400'}`}>
                       {p.error ? 'Error al consultar' : p.estadoLegible}
@@ -174,7 +181,9 @@ const BihrOrdersTab: React.FC<Props> = ({ adminToken }) => {
                   <td className="py-3 pr-3 text-tech-muted">{fecha(p.creadoBihr)}</td>
                   <td className="py-3 pr-3 font-mono">{eur(p.envioCents)}</td>
                   <td className="py-3 pr-3 font-mono font-bold">{eur(p.totalCents)}</td>
-                  <td className="py-3 pr-3">{p.entregas.length || <span className="text-zinc-600">aún ninguna</span>}</td>
+                  <td className="py-3 pr-3 font-mono">
+                    {p.tracking || (p.dropshippingStatus === 'shipped' ? 'Enviado, sin número' : <span className="text-zinc-600">sin datos aún</span>)}
+                  </td>
                   <td className="py-3 pr-3 text-zinc-500">{haceCuanto(p.sincronizado)}</td>
                 </tr>
               ))}
@@ -217,6 +226,17 @@ const BihrOrdersTab: React.FC<Props> = ({ adminToken }) => {
               <div>
                 <h3 className="text-lg font-black italic uppercase text-tech-text">Pedido #{abierto.orderId} en Bihr</h3>
                 <p className="font-mono text-xs text-zinc-500">{abierto.bihrOrderId}</p>
+                {abierto.numeroBihr.map((codigo) => (
+                  <a
+                    key={codigo}
+                    href={`https://www.mybihr.com/es/es/my-account/order/${encodeURIComponent(codigo)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block mr-3 text-xs font-bold text-blue-400 hover:text-blue-300 hover:underline"
+                  >
+                    Ver el pedido {sinCeros(codigo)} en mybihr.com
+                  </a>
+                ))}
               </div>
               <button onClick={() => setAbierto(null)} className="text-tech-muted hover:text-tech-text"><Icons.X className="w-5 h-5" /></button>
             </div>
@@ -230,7 +250,7 @@ const BihrOrdersTab: React.FC<Props> = ({ adminToken }) => {
               <Dato titulo="Último cambio de estado" valor={fecha(abierto.cambioEstado)} />
               <Dato titulo="Sincronizado" valor={`${fecha(abierto.sincronizado)} (${haceCuanto(abierto.sincronizado)})`} />
               <Dato titulo="Estado en nuestra tienda" valor={`${abierto.ourStatus} · ${abierto.dropshippingStatus}`} />
-              <Dato titulo="Seguimiento" valor={abierto.tracking || 'No disponible'} />
+              <Dato titulo="Seguimiento" valor={abierto.tracking || 'Bihr aún no lo ha publicado'} />
             </div>
 
             {abierto.error && (
@@ -253,22 +273,27 @@ const BihrOrdersTab: React.FC<Props> = ({ adminToken }) => {
             </div>
 
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-2">Entregas ({abierto.entregas.length})</p>
-              {abierto.entregas.length === 0 ? (
+              <p className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-2">Envíos ({abierto.envios.length})</p>
+              {abierto.envios.length === 0 ? (
                 <p className="text-xs text-zinc-500">
-                  Bihr todavía no ha asignado este pedido a ninguna entrega. Ojo: el número con el que Bihr lo muestra en su
-                  portal y en el correo de confirmación es distinto del de la API (el de arriba); la referencia nuestra, en
-                  cambio, sale en los dos sitios («Tu OC» en el correo).
+                  Bihr todavía no publica en su API ninguna salida de este pedido. En cuanto lo haga, aparece aquí solo y el
+                  pedido pasa a «Enviado».
                 </p>
               ) : (
                 <ul className="text-xs space-y-2">
-                  {abierto.entregas.map((e, i) => (
+                  {abierto.envios.map((e, i) => (
                     <li key={i} className="bg-white/5 rounded-lg px-3 py-2">
-                      <div className="flex justify-between"><b>{e.status || 'Sin estado'}</b><span className="text-zinc-500">{fecha(e.creationDate)}</span></div>
-                      <div className="text-zinc-400">Total {e.totalPrice != null ? `${e.totalPrice.toFixed(2).replace('.', ',')} €` : '—'} · con IVA {e.totalPriceWithTax != null ? `${e.totalPriceWithTax.toFixed(2).replace('.', ',')} €` : '—'}</div>
-                      {(e.deliveryOrderLines || []).map((l, j) => (
-                        <div key={j} className="font-mono text-zinc-500">{l.product} × {l.quantity}{l.totalPrice != null ? ` · ${l.totalPrice.toFixed(2).replace('.', ',')} €` : ''}</div>
-                      ))}
+                      <div className="flex flex-wrap justify-between gap-2">
+                        {e.url ? (
+                          <a href={e.url} target="_blank" rel="noreferrer" className="font-mono font-bold text-blue-400 hover:text-blue-300 underline break-all">
+                            {e.seguimiento || 'Ver envío'}
+                          </a>
+                        ) : (
+                          <b className="font-mono break-all">{e.seguimiento || 'Sin número todavía'}</b>
+                        )}
+                        <span className="text-zinc-500">Salida: {fecha(e.fechaSalida)}</span>
+                      </div>
+                      {e.transportista && <div className="text-zinc-400">Transportista: {e.transportista}</div>}
                     </li>
                   ))}
                 </ul>
