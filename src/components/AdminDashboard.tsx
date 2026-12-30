@@ -122,6 +122,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
   const [orderMargin, setOrderMargin] = useState<any | null>(null);
   const [marginLoading, setMarginLoading] = useState(false);  const [newNote, setNewNote] = useState('');
   const [isCustomerNote, setIsCustomerNote] = useState(false);
+  const [sendingTracking, setSendingTracking] = useState(false);
   /** Mensajes predefinidos para las notas (con {{nombre}} y {{pedido}}). */
   const [noteTemplates, setNoteTemplates] = useState<Array<{ id: number; title: string; body: string }>>([]);
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -1378,6 +1379,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                   ) : (
                     <p className="text-tech-muted font-medium">No disponible</p>
                   )}
+                  {/* Correo al cliente con su número: solo sale al pulsar aquí, y pide confirmación. */}
+                  {selectedOrder.trackingNumber && !['cancelled', 'refunded'].includes(selectedOrder.status) && (() => {
+                    const sentAt = selectedOrder.trackingEmailNumber === selectedOrder.trackingNumber && selectedOrder.trackingEmailSentAt
+                      ? new Date(selectedOrder.trackingEmailSentAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })
+                      : null;
+                    const email = selectedOrder.shippingData?.email;
+                    return (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={sendingTracking}
+                          onClick={async () => {
+                            const question = sentAt
+                              ? `Ya se le envió el ${sentAt}. ¿Volver a enviar el seguimiento ${selectedOrder.trackingNumber} a ${email || 'el cliente'}?`
+                              : `Se enviará a ${email || 'el cliente'} un correo con el seguimiento ${selectedOrder.trackingNumber}. ¿Enviar?`;
+                            if (!window.confirm(question)) return;
+                            setSendingTracking(true);
+                            try {
+                              const res = await fetch('/api/admin?action=send-tracking', {
+                                method: 'POST',
+                                headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ orderId: selectedOrder.id, reenviar: Boolean(sentAt) })
+                              });
+                              const data = await res.json();
+                              if (!res.ok) throw new Error(data.error || 'No se pudo enviar el correo');
+                              showToast(`Seguimiento enviado a ${data.email}`);
+                              setSelectedOrder({
+                                ...selectedOrder,
+                                trackingEmailSentAt: data.enviadoEl,
+                                trackingEmailNumber: data.seguimiento
+                              });
+                              fetchOrders();
+                            } catch (err) {
+                              showToast((err as Error).message, 'error');
+                            } finally {
+                              setSendingTracking(false);
+                            }
+                          }}
+                          className="bg-tech-yellow hover:bg-orange-600 disabled:opacity-50 text-tech-text px-3 py-2 rounded-lg text-[10px] font-black uppercase italic tracking-wider cursor-pointer"
+                        >
+                          {sendingTracking ? 'Enviando…' : sentAt ? 'Reenviar al cliente' : 'Enviar al cliente'}
+                        </button>
+                        {sentAt && <span className="text-[10px] font-bold text-emerald-400">Enviado el {sentAt}</span>}
+                      </div>
+                    );
+                  })()}
                   {/* La API de Bihr no siempre publica la salida: el número se puede pegar de mybihr.com. */}
                   <form
                     key={selectedOrder.id}
@@ -1395,7 +1442,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                         });
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'No se pudo guardar el seguimiento');
-                        showToast('Seguimiento guardado: el pedido queda como enviado. Al cliente no se le ha escrito.');
+                        showToast('Seguimiento guardado: el pedido queda como enviado. Para avisar al cliente, pulsa «Enviar al cliente».');
                         setSelectedOrder({
                           ...selectedOrder,
                           status: data.status,

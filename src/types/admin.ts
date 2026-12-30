@@ -77,6 +77,9 @@ export interface Order {
   dropshippingStatus: DropshippingStatus;
   trackingNumber?: string;
   trackingUrl?: string;
+  /** Correo de seguimiento al cliente: cuándo se envió y con qué número. */
+  trackingEmailSentAt?: string | null;
+  trackingEmailNumber?: string | null;
   bihrTicketId?: string;
   /** Carrito creado en Bihr (API v3) y estado de la petición. */
   bihrRequestId?: string | null;
