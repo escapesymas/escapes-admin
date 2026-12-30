@@ -123,6 +123,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
   const [marginLoading, setMarginLoading] = useState(false);  const [newNote, setNewNote] = useState('');
   const [isCustomerNote, setIsCustomerNote] = useState(false);
   const [sendingTracking, setSendingTracking] = useState(false);
+  const [askingReview, setAskingReview] = useState(false);
   /** Mensajes predefinidos para las notas (con {{nombre}} y {{pedido}}). */
   const [noteTemplates, setNoteTemplates] = useState<Array<{ id: number; title: string; body: string }>>([]);
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -1422,6 +1423,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
                           {sendingTracking ? 'Enviando…' : sentAt ? 'Reenviar al cliente' : 'Enviar al cliente'}
                         </button>
                         {sentAt && <span className="text-[10px] font-bold text-emerald-400">Enviado el {sentAt}</span>}
+                      </div>
+                    );
+                  })()}
+                  {/* Pedir opinión: a mano desde aquí, o solo al entregar DHL si está activado. */}
+                  {['shipped', 'completed', 'delivered'].includes(selectedOrder.status) && (() => {
+                    const fecha = (d?: string | null) => d ? new Date(d).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : null;
+                    const delivered = fecha(selectedOrder.deliveredAt);
+                    const asked = fecha(selectedOrder.reviewEmailSentAt);
+                    const email = selectedOrder.shippingData?.email;
+                    return (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={askingReview}
+                          onClick={async () => {
+                            const question = asked
+                              ? `Ya se le pidió la opinión el ${asked}. ¿Volver a enviar el correo a ${email || 'el cliente'}?`
+                              : `Se enviará a ${email || 'el cliente'} un correo preguntando qué tal la compra. ¿Enviar?`;
+                            if (!window.confirm(question)) return;
+                            setAskingReview(true);
+                            try {
+                              const res = await fetch('/api/admin?action=send-review-request', {
+                                method: 'POST',
+                                headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ orderId: selectedOrder.id, reenviar: Boolean(asked) })
+                              });
+                              const data = await res.json();
+                              if (!res.ok) throw new Error(data.error || 'No se pudo enviar el correo');
+                              showToast(`Opinión pedida a ${data.email}`);
+                              setSelectedOrder({ ...selectedOrder, reviewEmailSentAt: data.enviadoEl });
+                              fetchOrders();
+                            } catch (err) {
+                              showToast((err as Error).message, 'error');
+                            } finally {
+                              setAskingReview(false);
+                            }
+                          }}
+                          className="border border-tech-yellow hover:bg-tech-yellow hover:text-tech-text disabled:opacity-50 text-tech-yellow px-3 py-2 rounded-lg text-[10px] font-black uppercase italic tracking-wider cursor-pointer"
+                        >
+                          {askingReview ? 'Enviando…' : asked ? 'Volver a pedir opinión' : 'Pedir opinión'}
+                        </button>
+                        {delivered && <span className="text-[10px] font-bold text-emerald-400">Entregado el {delivered}</span>}
+                        {asked && <span className="text-[10px] font-bold text-emerald-400">Opinión pedida el {asked}</span>}
                       </div>
                     );
                   })()}

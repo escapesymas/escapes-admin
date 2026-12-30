@@ -79,6 +79,8 @@ export interface Order {
   trackingUrl?: string;
   /** Correo de seguimiento al cliente: cuándo se envió y con qué número. */
   trackingEmailSentAt?: string | null;
+  deliveredAt?: string | null;
+  reviewEmailSentAt?: string | null;
   trackingEmailNumber?: string | null;
   bihrTicketId?: string;
   /** Carrito creado en Bihr (API v3) y estado de la petición. */
