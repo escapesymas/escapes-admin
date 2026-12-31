@@ -116,13 +116,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       id: 'clientes', label: 'Clientes', items: [
         { id: 'chat', label: 'Chat', icon: Icons.MessagesSquare, badge: chatPendingCount, alert: true },
         { id: 'users', label: 'Usuarios', icon: Icons.Users },
+        { id: 'reviews', label: 'Reseñas', icon: Icons.Star, badge: pendingReviewsCount, alert: true },
       ],
     },
     {
       id: 'catalogo', label: 'Catálogo', items: [
-        // Las reseñas ya no tienen pestaña propia: se moderan en la ficha del
-        // producto, así que el contador va en «Productos».
-        { id: 'products', label: 'Productos', icon: Icons.Package, badge: pendingReviewsCount, alert: true },
+        { id: 'products', label: 'Productos', icon: Icons.Package },
         { id: 'margins', label: 'Precios y márgenes', icon: Icons.TrendingUp },
         { id: 'sync', label: 'Sincronización', icon: Icons.RefreshCw },
       ],

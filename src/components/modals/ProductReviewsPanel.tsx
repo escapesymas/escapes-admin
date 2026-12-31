@@ -3,15 +3,16 @@ import * as Icons from 'lucide-react';
 import type { Review, ReviewStatus } from '../../types/admin';
 
 /**
- * Reseñas de un producto, dentro de su ficha (19/12/2026).
+ * Reseñas: las de un producto dentro de su ficha (con `productId`) o todas
+ * juntas en la pestaña «Reseñas» (sin él).
  *
- * Antes había una pestaña aparte para moderar reseñas; ahora se moderan desde
- * la ficha del producto (que es donde se mira si el producto es el correcto).
+ * La pestaña se quitó el 19/12/2026 y volvió el 31/12/2026: sin un listado, una
+ * reseña ya aprobada no se veía en ningún sitio sin saber de qué producto era.
  */
 
 interface ProductReviewsPanelProps {
   adminToken: string;
-  productId: number;
+  productId?: number;
   /** Avisa al panel para que renueve el contador de reseñas pendientes. */
   onChanged?: () => void;
 }
@@ -26,6 +27,7 @@ export const ProductReviewsPanel: React.FC<ProductReviewsPanelProps> = ({ adminT
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [total, setTotal] = useState(0);
   const [filter, setFilter] = useState<'all' | ReviewStatus>('all');
 
   const headers = { Authorization: `Bearer ${adminToken}` };
@@ -33,11 +35,13 @@ export const ProductReviewsPanel: React.FC<ProductReviewsPanelProps> = ({ adminT
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ action: 'reviews-list', productId: String(productId), limit: '50' });
+      const params = new URLSearchParams({ action: 'reviews-list', limit: '100' });
+      if (productId) params.set('productId', String(productId));
       const res = await fetch(`/api/admin?${params.toString()}`, { headers });
       if (res.ok) {
         const data = await res.json();
         setReviews(Array.isArray(data.reviews) ? data.reviews : []);
+        setTotal(Number(data.total) || 0);
       }
     } catch {
       setReviews([]);
@@ -116,13 +120,24 @@ export const ProductReviewsPanel: React.FC<ProductReviewsPanelProps> = ({ adminT
       )}
       {!loading && shown.length === 0 && (
         <p className="text-xs text-tech-muted italic py-6 text-center border border-dashed border-tech-border rounded-xl">
-          Este producto no tiene reseñas{filter !== 'all' ? ' con ese estado' : ''}.
+          {productId ? 'Este producto no tiene reseñas' : 'Todavía no hay reseñas'}{filter !== 'all' ? ' con ese estado' : ''}.
         </p>
       )}
 
       <ul className="space-y-2">
         {shown.map((r) => (
           <li key={r.id} className="bg-[#1a1b1e] border border-tech-border rounded-xl p-3 space-y-2">
+            {!productId && (
+              <p className="text-[11px] text-tech-muted">
+                {r.product_name || `Producto #${r.product_id}`}
+                {r.product_sku && (
+                  <a href={`https://escapesymas.com/producto/${encodeURIComponent(r.product_sku)}#opiniones`}
+                    target="_blank" rel="noreferrer" className="ml-2 font-mono text-tech-yellow hover:underline">
+                    {r.product_sku}
+                  </a>
+                )}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-0.5 text-amber-400">
                 {[1, 2, 3, 4, 5].map((s) => (
@@ -162,6 +177,9 @@ export const ProductReviewsPanel: React.FC<ProductReviewsPanelProps> = ({ adminT
           </li>
         ))}
       </ul>
+      {total > reviews.length && (
+        <p className="text-[10px] text-tech-muted italic text-center">Se muestran las {reviews.length} más recientes de {total}.</p>
+      )}
     </div>
   );
 };
