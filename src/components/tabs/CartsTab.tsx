@@ -588,12 +588,12 @@ const CartsTab: React.FC<CartsTabProps> = ({ adminWpId, adminEmail, adminToken }
                 </div>
                 {selectedCart.margin.discountCents > 0 && (
                   <div className="flex justify-between text-tech-muted">
-                    <span>Descuento automático 5% (≥ 200 €):</span>
+                    <span>Descuento automático por importe:</span>
                     <span className="text-orange-400">−{formatPrice(selectedCart.margin.discountCents)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-tech-muted">
-                  <span>Envío estimado ({selectedCart.margin.shippingCents === 0 ? 'Gratis ≥ 200 €' : 'Estándar'}):</span>
+                  <span>Envío estimado ({selectedCart.margin.shippingCents === 0 ? 'Gratis ≥ 100 €' : 'Estándar'}):</span>
                   <span className="text-tech-text">{selectedCart.margin.shippingCents === 0 ? '0,00 €' : formatPrice(selectedCart.margin.shippingCents)}</span>
                 </div>
                 <div className="flex justify-between text-tech-muted">
