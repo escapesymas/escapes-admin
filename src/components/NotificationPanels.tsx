@@ -29,6 +29,7 @@ const CATEGORY_STYLE: Record<string, { icon: React.ElementType; color: string }>
   refund: { icon: RotateCcw, color: 'text-sky-400 bg-sky-500/10 border-sky-500/30' },
   order_message: { icon: MessageSquareReply, color: 'text-teal-400 bg-teal-500/10 border-teal-500/30' },
   dropshipping_status: { icon: Truck, color: 'text-blue-400 bg-blue-500/10 border-blue-500/30' },
+  customer_mail: { icon: Mail, color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' },
   contact: { icon: Mail, color: 'text-pink-400 bg-pink-500/10 border-pink-500/30' },
   warranty: { icon: ShieldCheck, color: 'text-teal-400 bg-teal-500/10 border-teal-500/30' },
   review: { icon: Star, color: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30' },
