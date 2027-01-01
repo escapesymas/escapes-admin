@@ -11,6 +11,7 @@ interface AdminLayoutProps {
   pendingOrdersCount: number;
   activeCartsCount: number;
   pendingReviewsCount?: number;
+  unreadMailCount?: number;
   unreadNotificationsCount?: number;
   chatPendingCount?: number;
   onlineUsersCount?: number;
@@ -73,6 +74,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   pendingOrdersCount,
   activeCartsCount,
   pendingReviewsCount = 0,
+  unreadMailCount = 0,
   unreadNotificationsCount = 0,
   chatPendingCount = 0,
   onlineUsersCount = 0,
@@ -115,6 +117,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     {
       id: 'clientes', label: 'Clientes', items: [
         { id: 'chat', label: 'Chat', icon: Icons.MessagesSquare, badge: chatPendingCount, alert: true },
+        { id: 'mail', label: 'Correos', icon: Icons.Mail, badge: unreadMailCount, alert: true },
         { id: 'users', label: 'Usuarios', icon: Icons.Users },
         { id: 'reviews', label: 'Reseñas', icon: Icons.Star, badge: pendingReviewsCount, alert: true },
       ],

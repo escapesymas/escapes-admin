@@ -11,6 +11,7 @@ import BihrOrdersTab from './tabs/BihrOrdersTab';
 import ShippingTab from './tabs/ShippingTab';
 import CouponsTab from './tabs/CouponsTab';
 import ProductReviewsPanel from './modals/ProductReviewsPanel';
+import { CustomerMailTab } from './tabs/CustomerMailTab';
 import MarginsTab from './tabs/MarginsTab';
 import CartsTab from './tabs/CartsTab';
 import { AccountSecurity } from './security/AccountSecurity';
@@ -42,7 +43,7 @@ const TAB_KEY = 'escapes-admin-tab';
 // nadie leía lo que se guardaba (ni la tienda ni el panel). El SEO real son las
 // páginas /escapes/marca/modelo, los sitemaps y el feed de Google.
 const KNOWN_TABS = ['stats', 'analytics', 'orders', 'products', 'users', 'carts', 'coupons', 'shipping', 'sync', 'margins',
-  'notifications', 'chat', 'accounting', 'settings', 'account-security', 'tasks', 'bihr-orders', 'reviews'];
+  'notifications', 'chat', 'accounting', 'settings', 'account-security', 'tasks', 'bihr-orders', 'reviews', 'mail'];
 const savedTab = (isAdvisor: boolean): string => {
   let tab: string | null = null;
   try { tab = localStorage.getItem(TAB_KEY); } catch { /* sin almacenamiento: Dashboard */ }
@@ -82,7 +83,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
   // Contadores del menú (19/12/2026): antes el panel pedía las listas enteras de
   // pedidos, usuarios y carritos cada 5 s solo para poner un número en una
   // insignia. Ahora solo hay COUNTs y las listas se piden al abrir su pestaña.
-  const [counters, setCounters] = useState({ pendingOrders: 0, activeCarts: 0, pendingReviews: 0 });
+  const [counters, setCounters] = useState({ pendingOrders: 0, activeCarts: 0, pendingReviews: 0, unreadMail: 0 });
   const [sendingEmailId, setSendingEmailId] = useState<number | null>(null);
 
   // Products Search & Pagination
@@ -382,6 +383,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
           pendingOrders: Number(d.pendingOrders) || 0,
           activeCarts: Number(d.activeCarts) || 0,
           pendingReviews: Number(d.pendingReviews) || 0,
+          unreadMail: Number(d.unreadMail) || 0,
         });
       }
     } catch { /* se reintenta al siguiente */ }
@@ -746,6 +748,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
       pendingOrdersCount={counters.pendingOrders}
       activeCartsCount={counters.activeCarts}
       pendingReviewsCount={counters.pendingReviews}
+      unreadMailCount={counters.unreadMail}
       unreadNotificationsCount={unreadNotifications}
       chatPendingCount={chatPending}
       onlineUsersCount={onlineUsersCount}
@@ -766,6 +769,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
               {activeTab === 'users' && 'Usuarios Registrados'}
               {activeTab === 'coupons' && 'Cupones de Descuento'}
               {activeTab === 'reviews' && 'Reseñas de productos'}
+              {activeTab === 'mail' && 'Correos de clientes'}
               {activeTab === 'shipping' && 'Zonas y Tarifas de Envío'}
               {activeTab === 'sync' && 'Consola de Sincronización (Bihr)'}
               {activeTab === 'margins' && 'Precios y Márgenes'}
@@ -785,6 +789,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
               {activeTab === 'users' && 'Lista de clientes activos y su rango de fidelización.'}
               {activeTab === 'coupons' && 'Crea, edita o elimina cupones de marketing y campañas.'}
               {activeTab === 'reviews' && 'Lo que opinan los clientes de cada producto: aprueba, rechaza o elimina.'}
+              {activeTab === 'mail' && 'Lo que escriben a info@ y lo que se les ha contestado.'}
               {activeTab === 'shipping' && 'Configura los métodos de envío, zonas geográficas y umbrales de envío gratis.'}
               {activeTab === 'sync' && 'Monitorea e inicia la sincronización de catálogos e imágenes del distribuidor.'}
               {activeTab === 'margins' && 'Configura márgenes por marca, categoría o globales y ejecuta el recálculo masivo de precios.'}
@@ -916,6 +921,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ session, onLogou
           <div className="bg-card border border-card-border p-6 rounded shadow-xl min-h-[400px]">
             <CouponsTab adminWpId={adminWpId} adminEmail={adminEmail} adminToken={adminToken} />
           </div>
+        )}
+
+        {activeTab === 'mail' && (
+          <CustomerMailTab adminToken={adminToken} onRead={fetchCounters} />
         )}
 
         {activeTab === 'reviews' && (
